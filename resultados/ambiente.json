@@ -1,0 +1,50 @@
+{
+  "data": "2026-11-26T21:09:36",
+  "python": "3.14.4",
+  "plataforma": "Windows-11-10.0.26300-SP0",
+  "processador": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel",
+  "numpy": "2.5.0",
+  "pandas": "3.0.3",
+  "matplotlib": "3.11.0",
+  "duracao_total_s": 6104.7,
+  "series": [
+    {
+      "nome": "principal",
+      "descricao": "metade satisfatíveis (atribuição plantada), metade insatisfatíveis (núcleo construído)",
+      "familias": [
+        "satisfativel",
+        "insatisfativel"
+      ],
+      "m_min": 2,
+      "m_max": 31,
+      "instancias": 20,
+      "execucoes": 10,
+      "semente": 1
+    },
+    {
+      "nome": "aleatoria",
+      "descricao": "2-SAT aleatório uniforme com m/n = 1 (região de transição de fase)",
+      "familias": [
+        "aleatoria"
+      ],
+      "m_min": 2,
+      "m_max": 31,
+      "instancias": 20,
+      "execucoes": 10,
+      "semente": 2
+    },
+    {
+      "nome": "pior_caso",
+      "descricao": "cadeias longas de implicação (metade satisfatíveis, metade insatisfatíveis)",
+      "familias": [
+        "cadeia_sat",
+        "cadeia_insat"
+      ],
+      "m_min": 2,
+      "m_max": 31,
+      "instancias": 20,
+      "execucoes": 10,
+      "semente": 3
+    }
+  ]
+}

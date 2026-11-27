@@ -1,0 +1,8 @@
+# Bibliotecas necessárias para executar o projeto.
+# O simulador da Máquina de Turing usa apenas a biblioteca padrão do Python;
+# as bibliotecas abaixo são usadas nos experimentos, tabelas e gráficos.
+# No Google Colab, todas já vêm instaladas.
+# Instalação local:  pip install -r requirements.txt
+numpy>=1.24
+pandas>=2.0
+matplotlib>=3.7

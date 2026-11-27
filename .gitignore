@@ -1,0 +1,20 @@
+# Arquivos gerados pelo Python (recriados automaticamente; não devem ir para o repositório)
+__pycache__/
+*.py[cod]
+
+# Pontos de verificação do Jupyter e ambientes virtuais
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Dados temporários do modo "rapido" do notebook (o experimento oficial fica em resultados/)
+resultados/rapido/
+
+# Configurações locais de editores e assistentes
+.claude/
+.vscode/
+.idea/
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
