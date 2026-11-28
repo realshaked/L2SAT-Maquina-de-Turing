@@ -81,8 +81,8 @@ O `%pip` instala no ambiente do próprio notebook. A instalação vale só para 
 3. Acompanhe pelo ícone ao lado de cada célula: um círculo girando significa que ela está em
    execução; um número entre colchetes, que ela terminou.
 
-**Tempo esperado:** de 2 a 5 minutos, com o padrão `MODO = "carregar"`. As partes mais demoradas são
-os testes (seção 4.2), a comparação com a referência (4.4) e o teste de mutação (4.5).
+**Tempo esperado:** de 1 a 3 minutos, com o padrão `MODO = "carregar"`. As partes mais demoradas são
+os testes (seção 4.1) e a comparação com a referência (4.3).
 
 O notebook não precisa de GPU. O ambiente padrão (CPU) é suficiente.
 
@@ -90,30 +90,29 @@ O notebook não precisa de GPU. O ambiente padrão (CPU) é suficiente.
 
 ## 7. Verificar se os testes passaram
 
-Na seção **4.2 Testes automatizados**, a saída da célula de testes deve terminar com:
+Na seção **4.1 Execução dos testes**, a saída da célula de testes deve terminar com:
 
 ```
 Ran 33 tests in ...s
 
 OK (skipped=2)
-
 RESULTADO: todos os testes passaram ✓
 ```
 
-- Cada teste aparece numa linha terminada em `... ok`.
+- Cada teste aparece como um ponto (`.`); os pulados, como `s`.
 - `skipped=2` é esperado no Colab: dois testes comparam a máquina com arquivos da pasta `docs/` do
   repositório, que não existe no Colab. No computador, com o repositório completo, os 33 testes rodam
   e não há nenhum pulado.
 - Se algum teste falhar, aparece `FAILED` e o detalhe do erro. Nesse caso, rode **Executar tudo**
   de novo: os testes dependem das células anteriores.
 
-Na seção **4.3**, a tabela de casos deve mostrar `30 de 30 casos com o resultado esperado`.
+Na seção **4.2**, a tabela de casos deve mostrar `30 de 30 casos com o resultado esperado`.
 
 ---
 
 ## 8. Executar os experimentos
 
-Na seção **5.4 Obtenção dos dados**, a célula com `MODO = "carregar"` define de onde vêm os dados:
+Na seção **5.3 Dados do experimento**, a célula com `MODO = "carregar"` define de onde vêm os dados:
 
 | Valor de `MODO` | O que acontece | Tempo |
 |---|---|---|
@@ -121,9 +120,9 @@ Na seção **5.4 Obtenção dos dados**, a célula com `MODO = "carregar"` defin
 | `"rapido"` | roda uma versão reduzida: 30 tamanhos, 4 instâncias, 1 execução | poucos minutos |
 | `"completo"` | roda o experimento inteiro | 2 horas ou mais |
 
-Para mudar, edite a célula (por exemplo, `MODO = "rapido"`) e execute-a junto com as seguintes:
-selecione a célula e use **Ambiente de execução → Executar a seguinte e as posteriores**
-(*Run after*).
+Para mudar, edite a célula (por exemplo, `MODO = "rapido"`) e execute-a junto com as seguintes: com a
+célula selecionada, use no menu **Ambiente de execução** a opção que executa a célula atual e as
+seguintes (*Run after*, em inglês).
 
 Sobre o modo `"completo"`: sessões gratuitas do Colab podem ser desconectadas após um período de
 inatividade ou depois de algumas horas, e a desconexão apaga os resultados da sessão. Mantenha a aba
@@ -174,6 +173,6 @@ regenere o notebook (`docs/tutorial_github.md`, Seção 6). Se salvar do Colab p
 |---|---|
 | `ModuleNotFoundError: No module named 'maquina_turing'` | uma célula foi executada antes das que gravam os módulos. Use **Executar tudo** |
 | Os arquivos sumiram e as células dão erro | a sessão foi reiniciada e `/content` foi apagada. Use **Executar tudo** de novo |
-| "Não foi possível obter o CSV" na seção 5.4 | o repositório precisa ser público e o endereço em `URL_DADOS` precisa estar correto. O notebook segue com a versão reduzida |
+| "Não foi possível baixar o CSV" na seção 5.3 | o repositório precisa ser público e o endereço em `URL_DADOS` precisa estar correto. O notebook segue com a versão reduzida |
 | O Colab não encontra o repositório na aba GitHub | confira se o repositório é público e se o nome do usuário está correto |
 | Gráficos não aparecem | execute de novo a célula `ex.estilo_graficos()` e as células dos gráficos |

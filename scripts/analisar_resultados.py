@@ -37,17 +37,6 @@ def pct(x: float) -> str:
     return f"{100 * x:.0f}%"
 
 
-def tabela_resumo_md(resumo) -> str:
-    linhas = ["| Série | \\|w\\| | n = m | k | Passos (média) | Desvio padrão | IC 95% (±) | Mín. | Máx. | "
-              "Tempo médio (s) | % SAT |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for _, r in resumo.iterrows():
-        linhas.append(f"| {r.serie} | {r.tamanho} | {r.m} | {r.k} | {mil(r.passos_media)} | {mil(r.passos_dp)} | "
-                      f"{mil(r.ic95_passos)} | {mil(r.passos_min)} | {mil(r.passos_max)} | "
-                      f"{dec(r.tempo_media_s, 4)} | {pct(r.proporcao_sat)} |")
-    return "\n".join(linhas)
-
-
 def tabela_ajustes_md(aj) -> str:
     linhas = ["| Série | Expoente b (T ≈ a·N^b) | IC 95% de b | R² (log) | Erro médio: c·N | c·N² | c·N³ | "
               "a·e^(bN) | a·N^b |",
@@ -105,6 +94,10 @@ def destaques_md(inst, resumo) -> str:
         if len(sat) and len(unsat):
             texto += f"; média das insatisfatíveis / média das satisfatíveis = **{dec(unsat.mean() / sat.mean(), 1)}×**"
         linhas.append(texto + ".")
+    pior = resumo[(resumo["serie"] == "pior_caso") & (resumo["k"] == resumo["k"].max())]
+    b_k_fixo = np.polyfit(np.log(pior["tamanho"]), np.log(pior["passos_media"]), 1)[0]
+    linhas.append(f"- Série pior_caso, só os tamanhos com k = {int(pior['k'].iloc[0])} fixo (m = {int(pior['m'].min())} "
+                  f"a {int(pior['m'].max())}): expoente = **{dec(b_k_fixo)}**.")
     ns = 1e9 * inst["tempo_mediana_s"] / inst["passos"]
     corr = np.corrcoef(np.log(inst["passos"]), np.log(inst["tempo_mediana_s"]))[0, 1]
     b = np.polyfit(np.log(inst["passos"]), np.log(inst["tempo_mediana_s"]), 1)[0]
@@ -174,8 +167,7 @@ def main() -> None:
         amb_caminho = os.path.join(a.pasta, "ambiente.json")
         amb = json.load(open(amb_caminho, encoding="utf-8")) if os.path.exists(amb_caminho) else {}
         preencher_doc({"verificacoes": verificacoes_md(df, resumo, amb), "ajustes": tabela_ajustes_md(aj),
-                       "modelo": modelo_md(fit, mec, faixa), "destaques": destaques_md(inst, resumo),
-                       "resumo": tabela_resumo_md(resumo)})
+                       "modelo": modelo_md(fit, mec, faixa), "destaques": destaques_md(inst, resumo)})
         print("Atualizado:", os.path.relpath(DOC, RAIZ))
 
 

@@ -1,9 +1,9 @@
 """
-Gera notebook/L2SAT_Maquina_de_Turing.ipynb a partir de src/, tests/ e docs/.
+Gera notebook/L2SAT_Maquina_de_Turing.ipynb, a versão de apresentação do trabalho.
 
-O código do notebook é o MESMO de src/ e tests/: cada módulo é dividido nos marcadores
-'# %% Título' (formato percent) e cada parte vira uma célula '%%writefile' precedida de uma
-explicação em Markdown. Os textos teóricos vêm dos documentos das Etapas 2 a 6 em docs/.
+O notebook é enxuto: textos curtos, um módulo de src/ por célula '%%writefile' (o código
+mostrado é exatamente o código executado) e somente as tabelas e gráficos exigidos. O
+material completo (demonstrações, relatórios de cada etapa) fica em docs/.
 
 Uso (na raiz do projeto):
     python scripts/gerar_notebook.py          # gera o notebook sem saídas
@@ -11,10 +11,16 @@ Uso (na raiz do projeto):
 """
 import json
 import os
-import re
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESTINO = os.path.join(RAIZ, "notebook", "L2SAT_Maquina_de_Turing.ipynb")
+
+# Integrantes do grupo (até 3): edite aqui e regenere o notebook.
+INTEGRANTES = [
+    ("Nome do integrante 1", "matrícula"),
+    ("Nome do integrante 2", "matrícula"),
+    ("Nome do integrante 3", "matrícula"),
+]
 
 # Usuário e repositório no GitHub (usados no selo do Colab e no endereço dos dados do experimento).
 USUARIO_GITHUB = "realshaked"
@@ -34,270 +40,245 @@ def code(texto: str) -> None:
     celulas.append(("code", texto.strip("\n")))
 
 
-# ---------------------------------------------------------------- textos dos documentos
-def ler_doc(nome: str) -> str:
-    with open(os.path.join(RAIZ, "docs", nome), encoding="utf-8") as f:
-        return f.read()
-
-
-def secao(texto: str, titulo: str, nivel: int = 2, preambulo: bool = False) -> str:
-    """Conteúdo da seção cujo cabeçalho (do nível dado) contém `titulo`, sem o cabeçalho.
-    Com preambulo=True, só o texto antes da primeira subseção."""
-    linhas = texto.split("\n")
-    inicio = next(i for i, l in enumerate(linhas) if l.startswith("#" * nivel + " ") and titulo in l)
-    limite = nivel + 1 if preambulo else nivel
-    fim = next((j for j in range(inicio + 1, len(linhas))
-                if re.match(rf"^#{{1,{limite}}}\s", linhas[j])), len(linhas))
-    return "\n".join(linhas[inicio + 1:fim])
-
-
-def limpar(texto: str, subir: int = 0) -> str:
-    """Adapta texto de docs/ ao notebook: remove tabelas geradas, imagens, diagramas Mermaid e
-    numeração de subseções; links relativos viram texto simples; `subir` reduz o nível dos títulos."""
-    texto = re.sub(r"<!-- GERADO:(\w+) -->.*?<!-- /GERADO:\1 -->\n?", "", texto, flags=re.S)
-    texto = re.sub(r"```mermaid.*?```\n?", "", texto, flags=re.S)
-    saida = []
-    for linha in texto.split("\n"):
-        if re.match(r"^!\[[^\]]*\]\([^)]*\)\s*$", linha) or linha.strip() == "---":
-            continue
-        m = re.match(r"^(#+)\s+(?:\d+(?:\.\d+)*\.?\s+)?(.*)$", linha)
-        if m:
-            linha = "#" * max(2, len(m.group(1)) - subir) + " " + m.group(2)
-        linha = re.sub(r"\[([^\]]+)\]\((?!https?:)[^)]+\)", r"\1", linha)
-        saida.append(linha)
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(saida)).strip()
-
-
-def doc(nome: str, titulo: str, nivel: int = 2, preambulo: bool = False, subir: int = 0) -> str:
-    return limpar(secao(ler_doc(nome), titulo, nivel, preambulo), subir)
-
-
-# ---------------------------------------------------------------- código dos módulos
-def partes(caminho_relativo: str):
-    """Divide o arquivo nos marcadores '# %% Título'. Retorna [(título, texto)];
-    a concatenação das partes reconstrói o arquivo."""
-    with open(os.path.join(RAIZ, caminho_relativo), encoding="utf-8") as f:
-        linhas = f.read().rstrip("\n").split("\n")
-    cortes = [i for i, l in enumerate(linhas) if l.startswith("# %% ")]
-    blocos = [(None, linhas[:cortes[0]])] + [
-        (linhas[c][5:], linhas[c:(cortes[k + 1] if k + 1 < len(cortes) else len(linhas))])
-        for k, c in enumerate(cortes)]
-    return [(titulo, "\n".join(bloco)) for titulo, bloco in blocos]
-
-
-def escrever_modulo(caminho_relativo: str, pasta_var: str, explicacoes: dict, titulo_cabecalho: str) -> None:
-    """Uma célula %%writefile por parte do módulo, cada uma precedida de explicação."""
+def escrever_modulo(caminho_relativo: str, pasta_var: str, explicacao: str) -> None:
+    """Um título recolhível, a explicação do módulo e uma célula %%writefile com o arquivo inteiro."""
     nome = os.path.basename(caminho_relativo)
-    for k, (titulo, texto) in enumerate(partes(caminho_relativo)):
-        titulo = titulo or titulo_cabecalho
-        md(f"**`{nome}` — {titulo}.** {explicacoes[titulo]}")
-        magica = "%%writefile" if k == 0 else "%%writefile -a"
-        code(f"{magica} {{{pasta_var}}}/{nome}\n{texto}")
+    with open(os.path.join(RAIZ, caminho_relativo), encoding="utf-8") as f:
+        conteudo = f.read().rstrip("\n")
+    md(f"#### Código: `{nome}`\n\n{explicacao}")
+    code(f"%%writefile {{{pasta_var}}}/{nome}\n{conteudo}")
 
 
-# ================================================================ conteúdo do notebook
+# ================================================================ abertura
+integrantes = "\n".join(f"- {nome} — {matricula}" for nome, matricula in INTEGRANTES)
 md(rf"""
 # Implementação e Análise de Máquinas de Turing — L2SAT
 
 [![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)]({URL_COLAB})
 
-**Linguagem:** L2SAT — fórmulas booleanas na forma normal conjuntiva com duas literais por cláusula que são satisfatíveis.
+**Linguagem:** L2SAT — fórmulas booleanas em forma normal conjuntiva com dois literais por cláusula
+(2-FNC) que são satisfatíveis.
 
 **Integrantes:**
-- _Nome do integrante 1_ — _matrícula_
-- _Nome do integrante 2_ — _matrícula_
-- _Nome do integrante 3_ — _matrícula_
+{integrantes}
 
-**Repositório:** {URL_REPO}
+**Sumário:** 1. Introdução · 2. Definição formal · 3. Implementação · 4. Testes · 5. Análise de
+complexidade · 6. Discussão · 7. Conclusão · 8. Referências
 
-### Sumário
-1. Introdução
-2. Definição formal da Máquina de Turing
-3. Implementação
-4. Testes
-5. Análise de complexidade
-6. Discussão
-7. Conclusão
-8. Referências
-""")
-
-md(r"""
-## Como usar este notebook
-
-1. No Colab, use **Ambiente de execução → Executar tudo** (ou `Ctrl+F9`). O notebook roda do início ao
-   fim sem nenhuma instalação: ele usa apenas `numpy`, `pandas` e `matplotlib`, que já vêm no Colab.
-2. As células `%%writefile` gravam os módulos Python em `src/` e os testes em `tests/`. Assim, o código
-   mostrado aqui é exatamente o código executado, idêntico ao do repositório.
-3. Na seção 5, a variável `MODO` define de onde vêm os dados do experimento. O padrão, `"carregar"`,
-   usa os dados do experimento completo (18.000 execuções) e leva segundos. `"rapido"` roda uma
-   versão reduzida em poucos minutos; `"completo"` repete o experimento inteiro (cerca de 2 horas ou
-   mais no Colab).
-4. Referências como "Etapa 3, Seção 5" remetem aos textos de cada etapa do projeto, na pasta `docs/`
-   do repositório. Este notebook reúne o conteúdo deles.
+**Como executar:** *Ambiente de execução → Executar tudo* (2 a 4 minutos, sem instalar nada). As
+células de código longas ficam sob títulos próprios, que podem ser recolhidos pela seta ao lado do
+título. Demonstrações completas e relatórios de cada etapa: pasta `docs/` do
+[repositório]({URL_REPO}).
 """)
 
 code(rf'''
-# Configuração do ambiente: pastas do projeto e caminho de importação dos módulos.
-# No Colab, o notebook roda em /content; localmente, dentro da pasta notebook/ do repositório.
+# Configuração: pastas do projeto, caminho de importação e bibliotecas (todas já instaladas no Colab).
 import os
-import sys
-
-RAIZ = os.path.abspath("..") if os.path.basename(os.getcwd()) == "notebook" else os.getcwd()
-SRC = os.path.join(RAIZ, "src")                  # módulos Python (escritos pelas células %%writefile)
-TESTES = os.path.join(RAIZ, "tests")             # testes automatizados
-RESULTADOS = os.path.join(RAIZ, "resultados")    # dados e gráficos dos experimentos
-for pasta in (SRC, TESTES, RESULTADOS):
-    os.makedirs(pasta, exist_ok=True)
-if SRC not in sys.path:
-    sys.path.insert(0, SRC)                      # permite "import maquina_turing" etc.
-
-# Dados do experimento completo publicados no GitHub (usados na seção 5 quando MODO = "carregar").
-URL_DADOS = "{URL_DADOS}"
-print("Pastas criadas:", ", ".join(os.path.relpath(p, RAIZ) for p in (SRC, TESTES, RESULTADOS)))
-''')
-
-code(r'''
-# Bibliotecas: apenas numpy, pandas e matplotlib (já instaladas no Colab).
-# Num computador sem elas, instale com:  pip install -r requirements.txt
 import platform
+import sys
 
 import matplotlib
 import numpy
 import pandas as pd
 
-print("Python    ", platform.python_version())
-print("numpy     ", numpy.__version__)
-print("pandas    ", pd.__version__)
-print("matplotlib", matplotlib.__version__)
+RAIZ = os.path.abspath("..") if os.path.basename(os.getcwd()) == "notebook" else os.getcwd()
+SRC = os.path.join(RAIZ, "src")                  # módulos gravados pelas células %%writefile
+TESTES = os.path.join(RAIZ, "tests")             # testes automatizados
+RESULTADOS = os.path.join(RAIZ, "resultados")    # dados do experimento
+for pasta in (SRC, TESTES, RESULTADOS):
+    os.makedirs(pasta, exist_ok=True)
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
 
-pd.set_option("display.max_rows", 200)        # mostra tabelas longas por inteiro
-pd.set_option("display.max_colwidth", 160)    # não corta textos das tabelas
+URL_DADOS = "{URL_DADOS}"   # dados do experimento completo (seção 5)
+pd.set_option("display.max_rows", 200)
+pd.set_option("display.max_colwidth", 120)
+print(f"Python {{platform.python_version()}} | numpy {{numpy.__version__}} | pandas {{pd.__version__}} | "
+      f"matplotlib {{matplotlib.__version__}}")
 ''')
 
-# ---------------------------------------------------------------- 1. Introdução
-md("# 1. INTRODUÇÃO\n\n" + doc("etapa2_fundamentacao.md", "1. Introdução", subir=1))
+# ================================================================ 1. Introdução
+md(r"""
+# 1. INTRODUÇÃO
 
-# ---------------------------------------------------------------- 2. Definição formal
-md("# 2. DEFINIÇÃO FORMAL DA MÁQUINA DE TURING\n\n"
-   "Esta seção define o problema, a codificação das entradas, a linguagem L2SAT e a estratégia de "
-   "solução, e então apresenta a Máquina de Turing: descrição de alto nível, 7-upla completa, estados, "
-   "alfabetos, função de transição e diagrama de estados.")
-md("## 2.1 Definição do problema\n\n" + doc("etapa2_fundamentacao.md", "2. Definição do problema"))
-md("## 2.2 Codificação das entradas\n\n" + doc("etapa2_fundamentacao.md", "3. Codificação da entrada"))
-md("## 2.3 A linguagem L2SAT\n\n" + doc("etapa2_fundamentacao.md", "4. A linguagem L2SAT"))
-md("## 2.4 Estratégias de solução conhecidas\n\n" + doc("etapa2_fundamentacao.md", "5. Estratégias conhecidas"))
-md("## 2.5 Grafo de implicação e componentes fortemente conexas\n\n"
-   + doc("etapa2_fundamentacao.md", "6. Grafo de implicação"))
-md("## 2.6 Estratégia escolhida para a Máquina de Turing\n\n"
-   + doc("etapa2_fundamentacao.md", "7. Estratégia escolhida"))
-md("## 2.7 Descrição de alto nível da Máquina de Turing\n\n"
-   + doc("etapa3_definicao_formal.md", "1. Descrição de alto nível"))
-md("## 2.8 A 7-upla $M = (Q, \\Sigma, \\Gamma, \\delta, q_0, B, F)$\n\n"
-   + doc("etapa3_definicao_formal.md", "2. A 7-upla", preambulo=True)
-   + "\n\nA 7-upla está escrita como **dados** no módulo `delta_l2sat.py`, gravado pelas células "
-     "abaixo. As tabelas de estados, de $\\Gamma$ e de $\\delta$ que vêm em seguida são geradas a "
-     "partir dessas mesmas estruturas. Por isso, a definição apresentada e a máquina executada são, "
-     "por construção, a mesma.")
+**Problema.** Dada uma fórmula booleana em forma normal conjuntiva com exatamente dois literais por
+cláusula, decidir se alguma atribuição de valores às variáveis a torna verdadeira (2-SAT). Exemplo:
+$(x_1 \lor \neg x_2) \land (x_2 \lor x_3)$ é satisfatível com $x_1 = x_2 = x_3 = 1$.
 
-EXPLICA_DELTA = {
-    "Cabeçalho e tipos": "O módulo começa pelos tipos. Estados e símbolos são cadeias de caracteres, e "
-                         "$\\delta$ é um dicionário que associa (estado, símbolo lido) a "
-                         "(próximo estado, símbolo escrito, movimento).",
-    "Alfabetos Σ e Γ e o branco B": "$\\Sigma$ tem os 7 símbolos da codificação. $\\Gamma$ acrescenta as "
-        "versões marcadas: sinais com marcas de propagação (`f`, `e`) e de papel (`s`, `c`), "
-        "delimitadores com o resultado do teste (`n`, `d`), bits já comparados (`0*`, `1*`) e os "
-        "marcadores de início `#P` e `#Q`. Cada combinação é um único símbolo de $\\Gamma$ (técnica de "
-        "múltiplas trilhas).",
-    "Estados Q, estado inicial q0 e estados de aceitação F": "Cada estado recebe uma descrição (fase, "
-        "finalidade, quando é acessado, quando sai), usada para gerar a tabela de estados. Estados com "
-        "sufixo σ ou β guardam um sinal ou um bit no controle finito e valem por dois.",
-    "Função de transição δ": "$\\delta$ é construída por **regras**: cada regra vale para um estado e uma "
-        "classe de símbolos (por exemplo, \"demais símbolos: mantém e move para a direita\"). O "
-        "construtor expande cada regra em transições individuais e recusa duplicatas, o que garante o "
-        "determinismo. As regras seguem as fases da descrição de alto nível: validação, propagação, "
-        "sub-rotina de comparação e conferência.",
-    "Verificação estrutural da 7-upla": "Confere propriedades que toda 7-upla deve ter: $\\Sigma \\subset "
-        "\\Gamma$, $B \\in \\Gamma \\setminus \\Sigma$, estados e símbolos válidos, movimentos L/R, estados "
-        "de parada sem transições e fase de validação total sobre $\\Sigma \\cup \\{B\\}$.",
-    "Apresentação: tabelas e diagrama gerados da 7-upla": "Funções que geram, a partir das próprias "
-        "estruturas, o significado de cada símbolo de $\\Gamma$, as tabelas de estados e de regras, o CSV "
-        "da $\\delta$ completa e o diagrama Mermaid usado na documentação do repositório.",
-}
-escrever_modulo("src/delta_l2sat.py", "SRC", EXPLICA_DELTA, "Cabeçalho e tipos")
+**Linguagem escolhida.** $L_{2SAT} = \{\langle \varphi \rangle \mid \varphi \text{ é uma fórmula 2-FNC satisfatível}\}$.
 
-md("Com o módulo gravado, importamos a definição e conferimos a estrutura da 7-upla.")
+**Motivação.**
+- 2-SAT está em P (Aspvall, Plass & Tarjan, 1979), enquanto 3-SAT é NP-completo (Sipser, 2007): uma
+  pequena mudança no tamanho das cláusulas muda a complexidade do problema.
+- O algoritmo clássico é linear numa máquina RAM. Implementá-lo numa Máquina de Turing de fita única
+  permite **medir** o custo de não ter acesso direto à memória.
+
+**Objetivos.** Definir a codificação e a linguagem; projetar e implementar uma MT que decide
+$L_{2SAT}$; validá-la com testes; medir o número de transições em função do tamanho da entrada e
+compará-lo com a análise teórica.
+
+**Máquinas de Turing.** Usamos $M = (Q, \Sigma, \Gamma, \delta, q_0, B, F)$ (Hopcroft, Motwani &
+Ullman, 2006): estados, alfabeto de entrada, alfabeto da fita, função de transição parcial
+$\delta: Q \times \Gamma \rightharpoonup Q \times \Gamma \times \{L, R\}$, estado inicial, branco e
+estados de aceitação. A máquina para quando não há transição e aceita se parar num estado de $F$.
+Ela **decide** $L$ se para em toda entrada e aceita exatamente as palavras de $L$.
+""")
+
+# ================================================================ 2. Definição formal
+md(r"""
+# 2. DEFINIÇÃO FORMAL DA MÁQUINA DE TURING
+
+## 2.1 Problema e codificação da entrada
+
+Uma **variável** vale 0 ou 1; um **literal** é $x$ ou $\neg x$; uma **cláusula** é $(a \lor b)$, com
+exatamente dois literais (a cláusula unitária $(x)$ é escrita $(x \lor x)$); a **fórmula** é a
+conjunção de $m \geq 1$ cláusulas.
+
+**Alfabeto de entrada:** $\Sigma$ = { `(` `)` `|` `+` `-` `0` `1` }. Cada variável tem um nome binário
+$u$; o literal $x_u$ é escrito `+u`, o literal $\neg x_u$ é escrito `-u`, a cláusula $(a \lor b)$ é
+escrita `(a|b)`, e a fórmula é a concatenação das cláusulas.
+
+- `(+1|-10)(+10|+11)` ≡ $(x_1 \lor \neg x_2) \land (x_2 \lor x_3)$ — satisfatível
+- `(+1|+1)(-1|-1)` ≡ $x_1 \land \neg x_1$ — insatisfatível
+- malformadas: `(+1)` (um literal), `(+1|-10|+11)` (três), `(+2|-1)` (símbolo fora de $\Sigma$),
+  `(+1|-10` (incompleta) e a palavra vazia ε
+
+As palavras bem formadas formam uma linguagem regular, reconhecida por um autômato de 8 estados, que é
+a fase 1 da máquina. Duas ocorrências são da mesma variável quando os nomes são idênticos.
+
+## 2.2 A linguagem L2SAT
+
+$$L_{2SAT} = \{\, w \in \Sigma^* \mid w = \langle \varphi \rangle,\ \varphi \text{ é 2-FNC satisfatível} \,\}$$
+
+Ficam **fora** da linguagem as palavras malformadas (inclusive ε) e as codificações de fórmulas
+insatisfatíveis. Um decisor rejeita os dois casos e para em toda entrada.
+
+## 2.3 Estratégia de solução
+
+Cada cláusula $(a \lor b)$ equivale a duas implicações, $\neg a \to b$ e $\neg b \to a$. Elas formam o
+**grafo de implicação**, cujos vértices são os literais.
+
+> **Teorema (Aspvall, Plass & Tarjan, 1979).** $\varphi$ é insatisfatível se e somente se existe uma
+> variável $x$ com $x \rightsquigarrow \neg x$ e $\neg x \rightsquigarrow x$, isto é, $x$ e $\neg x$
+> na mesma componente fortemente conexa.
+
+| Estratégia | Tempo (máquina RAM) | Numa MT de fita única |
+|---|---|---|
+| Força bruta | $O(2^n m)$ | exponencial |
+| Resolução (Krom, 1967) | polinomial | precisa guardar muitas cláusulas novas |
+| Retrocesso limitado (Even, Itai & Shamir, 1976) | $O(nm)$ | precisa gravar e desfazer atribuições |
+| Componentes fortemente conexas (Tarjan; Kosaraju–Sharir) | $O(n + m)$ | pilha, recursão e vetores: inviável de simular |
+| **Alcançabilidade por marcação (escolhida)** | polinomial | só varreduras e marcas na fita |
+
+**A estratégia da MT** decide **o mesmo critério** do teorema, sem construir o grafo: cada cláusula
+escrita na fita já é um par de arestas. Para cada ocorrência de literal $\ell$, a máquina propaga
+marcas pela fórmula ("se $\neg a$ foi alcançado e existe $(a \lor b)$, então $b$ é alcançado") até um
+ponto fixo. Se $\neg \ell$ for alcançado, a ocorrência é **condenada**. A fórmula é rejeitada se
+houver condenadas de $\ell$ e de $\neg \ell$.
+
+A correção se apoia em três fatos, demonstrados em `docs/etapa2_fundamentacao.md`:
+1. o teorema acima;
+2. se $x$ e $\neg x$ se alcançam, ambos aparecem na fórmula, então basta testar as ocorrências
+   presentes;
+3. as marcas representam exatamente o conjunto de literais alcançados.
+
+## 2.4 Descrição de alto nível
+
+> $M$ = "Com entrada $w$:
+> 1. **Validação.** Se $w$ for malformada, rejeite. Escreva o marcador `#P` antes da entrada.
+> 2. **Propagação.** Para cada ocorrência $\ell$: dispare as ocorrências de $\neg \ell$; expanda as
+>    disparadas até o ponto fixo; se $\ell$ ficou disparada, grave `d` (condenada), senão `n`
+>    (testada); apague as marcas temporárias.
+> 3. **Conferência.** Troque `#P` por `#Q`. Se houver condenadas de $\ell$ e de $\neg \ell$, rejeite.
+> 4. Aceite."
+
+"Disparar todas as ocorrências de um literal" é uma **sub-rotina** que compara nomes em paralelo:
+guarda um bit no estado e confere esse bit em todas as candidatas numa única varredura. Como a MT não
+tem pilha de chamadas, o marcador `#P`/`#Q` serve também de endereço de retorno da sub-rotina.
+
+**As marcas ficam na própria entrada.** O delimitador antes de cada literal (`(` ou `|`) guarda o
+resultado do teste (`n`, `d`), e o sinal (`+`/`-`) guarda as marcas temporárias: disparada `f`,
+expandida `e`, origem `s` e candidata `c`. Cada combinação é um símbolo de $\Gamma$; por exemplo, `-fc`
+é um sinal negativo, disparado e candidato.
+
+## 2.5 A 7-upla
+
+| Componente | Valor |
+|---|---|
+| $Q$ | 51 estados (tabela abaixo) |
+| $\Sigma$ | os 7 símbolos da codificação |
+| $\Gamma$ | 32 símbolos: $\Sigma$, versões marcadas, os marcadores `#P` e `#Q` e o branco |
+| $\delta$ | 734 transições, descritas por 128 regras (tabela abaixo) |
+| $q_0$ | `q0` |
+| $B$ | `_` |
+| $F$ | {`q_aceita`}; o estado `q_rejeita` não pertence a $F$ |
+
+A 7-upla está escrita **como dados** no módulo abaixo, e as tabelas seguintes são geradas dessas
+mesmas estruturas. Assim, a definição apresentada é exatamente a máquina executada.
+""")
+
+escrever_modulo("src/delta_l2sat.py", "SRC", r"""
+- Σ, Γ e o branco; Q com a descrição de cada estado (fase, finalidade, quando é acessado e quando sai).
+- δ construída por **regras**: cada regra vale para um estado e uma classe de símbolos. O construtor
+  expande as regras em transições individuais e recusa duplicatas, o que garante o determinismo.
+- Verificação estrutural da 7-upla e funções que geram as tabelas.
+""")
+md("Importamos a definição e conferimos sua estrutura.")
 code(r'''
-# Importa a definição formal (a 7-upla) e confere suas propriedades estruturais.
+# Importa a 7-upla e confere suas propriedades (Σ ⊂ Γ, B ∉ Σ, estados de parada sem transições etc.).
 import delta_l2sat as definicao
 
 print(definicao.resumo())
-problemas = definicao.verificar_estrutura()
-print("Verificação estrutural:", "OK (nenhum problema encontrado)" if not problemas else problemas)
-print("q0 =", definicao.Q0, "| B =", repr(definicao.BRANCO), "| F =", set(definicao.F))
+print("Verificação estrutural:", definicao.verificar_estrutura() or "OK")
 ''')
-
-md("### Estados ($Q$)\n\n" + doc("etapa3_definicao_formal.md", "2.1 Estados", nivel=3)
-   .replace("as 41 linhas da tabela", "as 41 linhas da tabela abaixo"))
+md("### Estados ($Q$)\n\nCada estado com sua fase, finalidade, quando é acessado e quando sai. Estados "
+   "com sufixo σ (sinal) ou β (bit) valem por dois, porque guardam essa informação no controle finito.")
 code(r'''
-# Tabela de estados gerada da própria definição: fase, finalidade, acesso e saída de cada estado.
-estados = pd.DataFrame(
-    [(nome, *descricao) for nome, descricao in definicao.DESCRICAO_ESTADOS.items()],
-    columns=["estado", "fase", "finalidade", "quando é acessado", "quando sai (transição)"],
-)
-estados
+# Tabela de estados, gerada da definição.
+pd.DataFrame([(nome, *descricao) for nome, descricao in definicao.DESCRICAO_ESTADOS.items()],
+             columns=["estado", "fase", "finalidade", "quando é acessado", "quando sai"])
 ''')
-
-md("### Alfabeto da fita ($\\Gamma$)\n\nCada símbolo de $\\Gamma$, se pertence a $\\Sigma$ e o seu "
-   "significado. Os símbolos com mais de um caractere (como `-fc`) ocupam **uma** célula da fita.")
+md("### Alfabeto da fita ($\\Gamma$)")
 code(r'''
-# Alfabeto da fita Γ: 32 símbolos, dos quais os 7 de Σ.
-gamma = pd.DataFrame(
-    [(x, "sim" if x in definicao.SIGMA else "não", definicao.significado(x)) for x in definicao.GAMMA],
-    columns=["símbolo", "∈ Σ?", "significado"],
-)
-gamma
+# Os 32 símbolos de Γ e o significado de cada um.
+pd.DataFrame([(x, "sim" if x in definicao.SIGMA else "não", definicao.significado(x)) for x in definicao.GAMMA],
+             columns=["símbolo", "∈ Σ?", "significado"])
 ''')
-
-md("### Função de transição ($\\delta$)\n\n" + doc("etapa3_definicao_formal.md", "2.3 Função de transição", nivel=3))
+md("### Função de transição ($\\delta$)\n\nCada linha é uma **regra**, que vale para todos os símbolos da "
+   "classe indicada. \"Mantém\" significa escrever o mesmo símbolo lido; \"demais símbolos\" são os que não "
+   "aparecem em outra linha do mesmo estado. A expansão completa, com as 734 transições, está em "
+   "`docs/delta_l2sat_completa.csv`.")
 code(r'''
-# Forma compacta de δ: uma linha por regra (estado atual + classe de símbolos lidos).
+# δ na forma compacta: estado atual, símbolo(s) lido(s), símbolo escrito, movimento e próximo estado.
 def simbolos_da_regra(regra):
-    """Classe de símbolos de uma regra, listando os símbolos quando são poucos."""
     lista = " ".join(regra.simbolos)
     if len(regra.simbolos) > 6:
         return f"{regra.classe} ({len(regra.simbolos)} símbolos)"
     return lista if regra.classe in (lista, f"'{regra.simbolos[0]}'") else f"{regra.classe}: {lista}"
 
 
-regras = pd.DataFrame(
-    [(r.estado, simbolos_da_regra(r), r.escrita_desc, r.movimento, r.proximo) for r in definicao.REGRAS],
-    columns=["estado atual", "símbolo lido", "símbolo escrito", "mov.", "próximo estado"],
-)
-print(f"{len(regras)} regras compactas, que se expandem em {len(definicao.DELTA)} transições.")
-regras
-''')
-md("A expansão completa tem uma linha por par (estado, símbolo). Abaixo, as primeiras linhas; a tabela "
-   "inteira está em `docs/delta_l2sat_completa.csv` no repositório.")
-code(r'''
-# δ completa: uma linha por transição δ(q, X) = (p, Y, D).
-delta_completa = pd.DataFrame(
-    definicao.linhas_delta(),
-    columns=["estado atual", "símbolo lido", "símbolo escrito", "movimento", "próximo estado"],
-)
-print(len(delta_completa), "transições ao todo.")
-delta_completa.head(15)
+pd.DataFrame([(r.estado, simbolos_da_regra(r), r.escrita_desc, r.movimento, r.proximo) for r in definicao.REGRAS],
+             columns=["estado atual", "símbolo lido", "símbolo escrito", "mov.", "próximo estado"])
 ''')
 
-md("## 2.9 Aceitação, rejeição e casos especiais\n\n" + doc("etapa3_definicao_formal.md", "3. Aceitação"))
-md("## 2.10 Invariantes da construção\n\n" + doc("etapa3_definicao_formal.md", "4. Invariantes"))
-md("## 2.11 Parada e complexidade da máquina\n\n" + doc("etapa3_definicao_formal.md", "5. Parada e complexidade"))
 md(r"""
-## 2.12 Diagrama de estados
+## 2.6 Aceitação, rejeição e complexidade
 
-A figura a seguir mostra a máquina **por fases**: cada caixa é um estado ou um grupo de estados, e cada
-seta é uma passagem entre eles. O estado `q_rejeita` aparece duas vezes só para evitar cruzamento de
-setas. O diagrama completo, com os 51 estados e gerado diretamente de $\delta$, está em
-`docs/etapa3_definicao_formal.md`.
+- **Aceita** somente quando a fase 3 termina sem encontrar par contraditório.
+- **Rejeita** (i) na fase 1, ao primeiro símbolo inesperado, porque toda combinação inválida de estado e
+  símbolo de $\Sigma \cup \{B\}$ leva a `q_rejeita`; e (ii) na fase 3, ao encontrar condenadas de $\ell$
+  e de $\neg \ell$.
+- **Símbolo fora de $\Sigma$:** não há transição, e a máquina para fora de $F$, o que é rejeição. Em
+  entradas bem formadas, os invariantes da construção garantem que nunca falta transição.
+- **Custo** ($N = |w|$, $m$ cláusulas, nomes de $k$ bits): a fase 1 custa exatamente $2N + 2$ passos.
+  Cada uma das $2m$ partidas faz no máximo $2m$ expansões, e cada expansão custa $O(kN)$ (algumas
+  varreduras da fita por bit do nome). Logo, $\Omega(N^2) \le T(N) \le O(N^3)$. O espaço é de $N + 3$
+  células.
+
+## 2.7 Diagrama de estados
+
+Visão por fases: cada caixa é um estado ou grupo de estados. `q_rejeita` aparece duas vezes só para
+evitar cruzamento de setas. O diagrama com os 51 estados está em `docs/etapa3_definicao_formal.md`.
 """)
 code(r'''
 # Diagrama de estados por fases, desenhado com matplotlib.
@@ -364,213 +345,158 @@ def desenhar_diagrama_fases():
 fig = desenhar_diagrama_fases()
 plt.show()
 ''')
-md("## 2.13 Simplificações adotadas\n\n" + doc("etapa3_definicao_formal.md", "8. Simplificações"))
 
-# ---------------------------------------------------------------- 3. Implementação
-md("# 3. IMPLEMENTAÇÃO\n\n" + doc("etapa4_implementacao.md", "1. Organização dos módulos"))
-md("## 3.1 A classe `TuringMachine`\n\n" + doc("etapa4_implementacao.md", "2. A classe"))
+# ================================================================ 3. Implementação
+md(r"""
+# 3. IMPLEMENTAÇÃO
 
-EXPLICA_MT = {
-    "Cabeçalho e situações de execução": "Docstring com o template do professor, importações, as quatro "
-        "situações possíveis de uma execução (`ACEITA`, `REJEITA`, `SEM_TRANSICAO`, `INTERROMPIDA`) e o "
-        "formato de cada registro do histórico.",
-    "Classe TuringMachine: a 7-upla e a inicialização": "A classe segue o template. $\\delta$, o estado "
-        "inicial, $F$, o estado de rejeição e o branco são atributos de classe (por padrão, a máquina de "
-        "L2SAT). O construtor coloca a palavra na fita, a cabeça na primeira célula e o estado em $q_0$.",
-    "Fita infinita e cabeça de leitura/escrita": "A fita é uma lista que cresce em blocos de brancos para "
-        "os dois lados. `_origem` guarda o índice da posição 0, de modo que `head = _cabeca − _origem` "
-        "continua correto mesmo depois de a fita crescer à esquerda. `final_tape` devolve a fita sem os "
-        "brancos das pontas, e `configuracao` mostra a célula sob a cabeça entre colchetes.",
-    "Execução passo a passo: step() e execute()": "`step()` aplica exatamente uma transição: lê, consulta "
-        "$\\delta$, escreve, move, troca de estado e soma 1 ao contador de passos. `execute()` repete até a "
-        "parada ou até `step_limit`. Se o limite for atingido, a situação é `INTERROMPIDA` (resultado "
-        "indeterminado), e a execução pode continuar com um limite maior.",
-    "Execução rápida: a mesma δ com menos operações por passo": "Para os experimentos, `execute()` usa um "
-        "laço que aplica a **mesma** $\\delta$, pré-organizada por estado (uma consulta a dicionário por "
-        "passo). Só muda a velocidade da simulação; a equivalência com `step()` é verificada pelos testes "
-        "da seção 4.",
-    "Funções auxiliares: executar, interpretar e exibir": "`executar_palavra` mede o tempo de "
-        "`execute()`. `interpretar_resultado` explica a decisão lendo a fita final: sem marcador, a "
-        "entrada era malformada; com `#Q`, a fórmula é insatisfatível. `resumo_execucao` e `exibir_fita` "
-        "formatam a saída.",
-}
-escrever_modulo("src/maquina_turing.py", "SRC", EXPLICA_MT, "Cabeçalho e situações de execução")
+| Módulo | Conteúdo |
+|---|---|
+| `delta_l2sat.py` | a 7-upla (seção 2) |
+| `maquina_turing.py` | classe `TuringMachine`: o simulador do template |
+| `codificacao.py` | codificar, decodificar, validar e exibir fórmulas |
+| `gerador_instancias.py` | instâncias aleatórias e construídas, com semente |
+| `algoritmo_referencia.py` | 2-SAT convencional, só para conferência (seção 4) |
+| `experimentos.py` | medição, ajustes e gráficos (seção 5) |
 
-md("## 3.2 Funções auxiliares: codificação e validação\n\n" + doc("etapa4_implementacao.md", "3. Funções auxiliares",
-                                                                    preambulo=True))
-EXPLICA_COD = {
-    "Representação das fórmulas": "Representação de uma fórmula em Python e a expressão regular das "
-        "palavras bem formadas. Estas funções montam entradas e explicam resultados; quem decide é a MT.",
-    "Nomes de variáveis": "Nomes binários de variáveis, com largura fixa opcional, e conversão a partir "
-        "do formato DIMACS (inteiros com sinal: `[[1, -2], [2, 3]]`).",
-    "Codificar, decodificar e validar": "`codificar` produz $\\langle\\varphi\\rangle$, e `decodificar` faz "
-        "o inverso. `validar_entrada` é o autômato de validação escrito em Python e informa o motivo de "
-        "cada erro.",
-    "Consultas e exibição": "Variáveis, avaliação sob uma atribuição, tamanho da palavra e exibição em "
-        "notação lógica.",
-}
-escrever_modulo("src/codificacao.py", "SRC", EXPLICA_COD, "Representação das fórmulas")
+O simulador não contém nenhuma lógica de 2-SAT: ele só aplica $\delta$. Toda a decisão está nas
+transições.
 
-md("## 3.3 Gerador de instâncias\n\n" + doc("etapa4_implementacao.md", "3.1 Famílias do gerador", nivel=3))
-EXPLICA_GER = {
-    "Famílias e a classe Instancia": "Lista das famílias e a classe `Instancia`, que guarda a palavra e "
-        "seus metadados (família, n, m, k, semente e, quando conhecida, a satisfatibilidade por "
-        "construção).",
-    "Peças básicas": "Cláusula aleatória, núcleo contraditório ($x_1 \\rightsquigarrow \\neg x_1 "
-        "\\rightsquigarrow x_1$) e o embaralhamento que esconde a estrutura sem mudar a "
-        "satisfatibilidade.",
-    "Famílias de instâncias": "Cinco geradores: aleatória, satisfatível (atribuição plantada), "
-        "insatisfatível (núcleo + ruído) e as cadeias longas, satisfatível e insatisfatível.",
-    "Interface pública: gerar_instancia e gerar_lote": "`gerar_instancia` usa um `random.Random(semente)` "
-        "próprio: a mesma família, n, m e semente geram sempre a mesma palavra, com tamanho exato "
-        "$m(2k+5)$.",
-}
-escrever_modulo("src/gerador_instancias.py", "SRC", EXPLICA_GER, "Famílias e a classe Instancia")
+## 3.1 A classe `TuringMachine`
+""")
+escrever_modulo("src/maquina_turing.py", "SRC", r"""
+- **Template:** `delta` (atributo de classe), `__init__(tape)`, `step()` → `keep_running` e
+  `execute(step_limit=300000)` → `(accept, steps, final_tape)`. `MaquinaTuring` é outro nome da mesma
+  classe. A anotação de tipo do template original lança `TypeError` e foi corrigida.
+- **Fita infinita:** uma lista que cresce em blocos de brancos para os dois lados; `_origem` guarda onde
+  fica a posição 0.
+- **Um passo:** lê, consulta $\delta$, escreve, move a cabeça, troca de estado e soma 1 ao contador.
+- **Parada:** `ACEITA`, `REJEITA`, `SEM_TRANSICAO` (símbolo fora de Σ, o que é rejeição) ou
+  `INTERROMPIDA` (limite de passos atingido: resultado indeterminado; a execução pode continuar com um
+  limite maior).
+- **Desempenho:** `execute()` usa um laço otimizado que aplica a **mesma** $\delta$; os testes comparam
+  o resultado com o de `step()` passo a passo. O histórico de passos é opcional.
+""")
+md(r"""
+## 3.2 Funções auxiliares e gerador de instâncias
+""")
+escrever_modulo("src/codificacao.py", "SRC", r"""
+`codificar` e `decodificar`; `validar_entrada` (o autômato da fase 1 escrito em Python, que informa o
+motivo do erro, usado só para explicar resultados); `formula_para_texto`.
+""")
+escrever_modulo("src/gerador_instancias.py", "SRC", r"""
+`gerar_instancia(família, n, m, semente)`, com as famílias `aleatoria`, `satisfativel` (atribuição
+plantada), `insatisfativel` (núcleo contraditório mais ruído), `cadeia_sat` e `cadeia_insat` (cadeias
+longas de implicação). Os nomes têm largura fixa $k$, então $|w| = m(2k + 5)$ é exato, e a mesma
+semente gera sempre a mesma fórmula.
+""")
 
-md("## 3.4 Demonstração do funcionamento\n\n" + doc("etapa4_implementacao.md", "4. Como usar")
-   .split("No Python")[0].strip()
-   + "\n\nNo notebook, basta importar os módulos gravados acima.")
+md(r"""
+## 3.3 Demonstração
+
+**Uso do template e do limite de passos.** A fórmula é escrita no formato DIMACS (inteiros com sinal),
+codificada e executada. Em seguida, uma execução é interrompida pelo limite e depois retomada.
+""")
 code(r'''
-# Importa o simulador, as funções auxiliares e o gerador gravados nas células anteriores.
-from codificacao import codificar, formula_de_inteiros, formula_para_texto, validar_entrada
+# Uso do template: TuringMachine(fita).execute() → (accept, steps, final_tape).
+from codificacao import codificar, formula_de_inteiros, formula_para_texto
 from gerador_instancias import FAMILIAS, gerar_instancia
-from maquina_turing import MaquinaTuring, TuringMachine, executar_palavra, interpretar_resultado, resumo_execucao
+from maquina_turing import MaquinaTuring, TuringMachine, executar_palavra
 
-print("MaquinaTuring é TuringMachine:", MaquinaTuring is TuringMachine)
-''')
-md("**Uso do template.** `TuringMachine(fita).execute()` devolve `(accept, steps, final_tape)`, como no "
-   "enunciado.")
-code(r'''
-# (x1 ∨ ¬x2) ∧ (x2 ∨ x1), escrita no formato DIMACS e codificada como palavra sobre Σ.
-w = codificar(formula_de_inteiros([[1, -2], [2, 1]]))
-mt = TuringMachine(w)
-accept, steps, final_tape = mt.execute()
+formula = formula_de_inteiros([[1, -2], [2, 1]])      # (x1 ∨ ¬x2) ∧ (x2 ∨ x1)
+w = codificar(formula)
+accept, steps, final_tape = TuringMachine(w).execute()
+print(formula_para_texto(formula), "→", w)
+print("accept =", accept, "| steps =", steps, "| fita final:", " ".join(final_tape))
 
-print("fórmula   :", formula_para_texto(formula_de_inteiros([[1, -2], [2, 1]])))
-print("palavra   :", w)
-print("accept    :", accept)
-print("steps     :", steps)
-print("situação  :", mt.status)
-print("fita final:", " ".join(final_tape))
+mt = TuringMachine("(+1|+1)(-1|-1)")                   # x1 ∧ ¬x1: interrompida em 100 passos e retomada
+print("com limite 100:", mt.execute(step_limit=100)[:2], mt.status, "→ retomada:", mt.execute()[:2], mt.status)
 ''')
-md("**Passo a passo.** Cada chamada de `step()` aplica uma transição. A configuração mostra o estado e a "
-   "fita, com a célula sob a cabeça entre colchetes. Abaixo, os 12 primeiros passos para `(+1|-1)`: "
-   "a fase de validação percorre a palavra para a direita.")
+md("**Passo a passo.** Os 8 primeiros passos com `(+1|-1)`: a fase 1 percorre a palavra para a direita. A "
+   "célula sob a cabeça aparece entre colchetes.")
 code(r'''
-# Executa 12 passos, um de cada vez, mostrando a configuração após cada um.
+# Executa um passo de cada vez e mostra a configuração (estado e fita).
 mt = TuringMachine("(+1|-1)")
 print(mt.configuracao())
-for _ in range(12):
-    continua = mt.step()
+for _ in range(8):
+    mt.step()
     print(mt.configuracao())
-print("a máquina continua executando?", continua)
 ''')
-md("**Diferentes tipos de entrada.** Uma fórmula satisfatível, uma insatisfatível (φ5 da seção 2.1), uma "
-   "palavra malformada, uma com símbolo fora de $\\Sigma$ e a palavra vazia.")
+md("**Entradas de cada tipo.** A interpretação é lida na própria fita final: a fase 1 rejeita antes de "
+   "escrever o marcador, e a fase 3 rejeita com `#Q` na fita.")
 code(r'''
-# Executa a MT sobre entradas de cada tipo e mostra o resumo e a interpretação.
-exemplos = [
-    "(+1|-10)(+10|+1)",                                  # satisfatível
-    "(+1|+10)(-1|+11)(-10|+11)(-11|+100)(-100|-11)",     # φ5: insatisfatível
-    "(+1|-10",                                           # malformada (cláusula não fechada)
-    "(+2|-1)",                                           # símbolo '2' fora de Σ
-    "",                                                  # palavra vazia
-]
-for palavra in exemplos:
-    print(resumo_execucao(executar_palavra(palavra)))
-    print("-" * 80)
-''')
-md("**Limite de passos e laços.** Com um limite pequeno, a execução é interrompida e o resultado fica "
-   "indeterminado. Chamar `execute()` de novo com um limite maior continua de onde parou.")
-code(r'''
-# Interrompe a execução em 100 passos e depois a retoma.
-mt = TuringMachine("(+1|+1)(-1|-1)")
-print("com limite 100  :", mt.execute(step_limit=100)[:2], mt.status)
-print("continuando     :", mt.execute(step_limit=300000)[:2], mt.status)
-''')
-md("**Gerador de instâncias.** Uma instância de cada família, com n = 4 variáveis e m = 6 cláusulas: "
-   "todas têm $|w| = 6 \\cdot (2 \\cdot 2 + 5) = 54$ símbolos.")
-code(r'''
-# Uma instância de cada família, a resposta da MT e a satisfatibilidade por construção (quando conhecida).
-for familia in FAMILIAS:
-    inst = gerar_instancia(familia, n=4, m=6, semente=7)
-    r = executar_palavra(inst.palavra)
-    print(f"{familia:15s} |w|={inst.tamanho}  MT: {r.status:8s} construção: {inst.satisfativel_por_construcao}")
-    print("   ", formula_para_texto(list(inst.formula)))
-''')
-
-# ---------------------------------------------------------------- 4. Testes
-md("# 4. TESTES\n\n" + doc("etapa5_testes.md", "1. Estratégia de validação"))
-md("## 4.1 Algoritmo de referência\n\nOs algoritmos convencionais abaixo servem **somente** para conferir "
-   "as respostas da MT; eles não participam da decisão.")
-EXPLICA_REF = {
-    "Algoritmos convencionais de 2-SAT": "Importações e a explicação do papel deste módulo.",
-    "Grafo de implicação e componentes fortemente conexas (Kosaraju)": "Grafo de implicação ($x_i \\mapsto "
-        "2i$, $\\neg x_i \\mapsto 2i+1$; o complemento de um vértice $v$ é `v ^ 1`) e componentes "
-        "fortemente conexas por Kosaraju–Sharir, sem recursão.",
-    "Decisão por SCC e por força bruta": "A fórmula é insatisfatível se e somente se algum $x$ e $\\neg x$ "
-        "estão na mesma componente. A força bruta testa as $2^n$ atribuições em fórmulas pequenas.",
-    "Comparação independente com a MT": "`comparar_com_mt` executa a MT e compara a resposta, palavra a "
-        "palavra, com a SCC e com a força bruta.",
+# Uma entrada de cada tipo: situação final, número de passos e interpretação.
+exemplos = {
+    "satisfatível": "(+1|-10)(+10|+1)",
+    "insatisfatível (cadeia de implicações)": "(+1|+10)(-1|+11)(-10|+11)(-11|+100)(-100|-11)",
+    "malformada (cláusula não fechada)": "(+1|-10",
+    "símbolo fora de Σ": "(+2|-1)",
+    "palavra vazia": "",
 }
-escrever_modulo("src/algoritmo_referencia.py", "SRC", EXPLICA_REF, "Algoritmos convencionais de 2-SAT")
+linhas = []
+for tipo, palavra in exemplos.items():
+    r = executar_palavra(palavra)
+    linhas.append((tipo, palavra or "ε", r.status, r.passos, r.motivo))
+pd.DataFrame(linhas, columns=["tipo", "entrada", "situação", "passos", "interpretação"])
+''')
 
-md("## 4.2 Testes automatizados\n\nOs testes usam `unittest`, da biblioteca padrão. O arquivo é gravado em "
-   "`tests/` e pode ser executado também no terminal com `python -m unittest discover -s tests -v`.")
-EXPLICA_TESTES = {
-    "Cabeçalho": "Importações e organização do arquivo de testes.",
-    "Tabela de casos de teste": "Cada caso traz entrada, resultado esperado, situação final esperada e "
-        "justificativa. A mesma tabela é usada nos testes e no relatório da seção 4.3.",
-    "Testes dos casos de aceitação, rejeição e entradas inválidas": "Executa os casos por categoria e "
-        "confere que a tabela é coerente com as referências independentes.",
-    "Testes da definição formal": "Propriedades da 7-upla. Os dois testes que comparam a máquina com "
-        "arquivos de `docs/` são pulados quando a documentação não está disponível, como no Colab.",
-    "Testes do simulador": "Template, contagem de passos, equivalência entre `step` e `execute`, custo da "
-        "fase 1, expansão da fita (com duas máquinas de brinquedo), limite de passos com laço infinito, "
-        "determinismo e histórico.",
-    "Testes da codificação e do gerador": "Ida e volta da codificação, validador × expressão regular, "
-        "reprodutibilidade e rótulos de construção do gerador.",
-    "Testes contra os algoritmos de referência": "SCC × força bruta, e MT × referências em instâncias "
-        "pequenas, em instâncias maiores e em palavras aleatórias sobre $\\Sigma$.",
-}
-escrever_modulo("tests/test_maquina_turing.py", "TESTES", EXPLICA_TESTES, "Cabeçalho")
+# ================================================================ 4. Testes
+md(r"""
+# 4. TESTES
 
-md("**Executando os testes.** A célula abaixo roda todos os testes. Cada linha termina em `ok` quando o "
-   "teste passa; o resumo final diz se **todos** passaram.")
+A correção é verificada de três formas: casos escritos à mão, com justificativa; comparação com
+algoritmos convencionais que não compartilham código com a MT; e testes do próprio simulador (passos,
+fita, limite). O relatório completo, que inclui um teste de mutação, está em `docs/etapa5_testes.md`.
+""")
+escrever_modulo("src/algoritmo_referencia.py", "SRC", r"""
+Grafo de implicação com componentes fortemente conexas (Kosaraju–Sharir) e força bruta. Eles servem
+**apenas** para dizer qual deveria ser a resposta; a decisão é sempre da MT.
+""")
+escrever_modulo("tests/test_maquina_turing.py", "TESTES", r"""
+33 testes (`unittest`) sobre a tabela de casos, a 7-upla, o simulador (template, 1 passo por transição,
+equivalência entre `step` e `execute`, expansão da fita, laço infinito detectado pelo limite), a
+codificação, o gerador e a comparação com a referência.
+""")
+md(r"""
+## 4.1 Execução dos testes
+
+O resumo final deve indicar que todos passaram. No Colab, 2 testes que comparam a máquina com arquivos
+de `docs/` são pulados (`skipped=2`), porque essa pasta só existe no repositório.
+""")
 code(r'''
-# Executa todos os testes automatizados e mostra o resultado de cada um.
+# Executa todos os testes automatizados.
 import unittest
 
 if TESTES not in sys.path:
     sys.path.insert(0, TESTES)
-suite = unittest.defaultTestLoader.discover(TESTES)
-resultado_testes = unittest.TextTestRunner(verbosity=2).run(suite)
-print()
+resultado_testes = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.discover(TESTES))
 print("RESULTADO:", "todos os testes passaram ✓" if resultado_testes.wasSuccessful() else "HÁ TESTES FALHANDO ✗")
 ''')
+md(r"""
+## 4.2 Casos de teste: entrada, esperado, obtido e justificativa
 
-md("## 4.3 Casos de teste: entrada, esperado, obtido e justificativa\n\n"
-   + doc("etapa5_testes.md", "3. Casos de teste"))
+Aceitação (A), rejeição de fórmulas insatisfatíveis (R) e entradas inválidas (I).
+""")
 code(r'''
-# Executa cada caso da tabela e mostra entrada, resultado esperado, resultado obtido e justificativa.
+# Executa cada caso da tabela e compara o resultado obtido com o esperado.
 import test_maquina_turing as testes
 
-casos = pd.DataFrame(
-    testes.tabela_casos(),
-    columns=["id", "categoria", "entrada", "fórmula", "esperado", "obtido", "situação", "passos", "ok",
-             "justificativa", "interpretação"],
-)
+casos = pd.DataFrame(testes.tabela_casos(),
+                     columns=["id", "categoria", "entrada", "fórmula", "esperado", "obtido", "situação", "passos",
+                              "ok", "justificativa", "interpretação"])
 casos["entrada"] = casos["entrada"].replace("", "ε")
 print(f"{casos['ok'].sum()} de {len(casos)} casos com o resultado esperado.")
-casos[["id", "categoria", "entrada", "esperado", "obtido", "situação", "passos", "ok", "justificativa"]]
+casos[["id", "entrada", "esperado", "obtido", "situação", "passos", "justificativa"]]
 ''')
+md(r"""
+## 4.3 Comparação com o algoritmo de referência
 
-md("## 4.4 Comparação com o algoritmo de referência\n\nPara cada família do gerador, 100 instâncias com "
-   "1 a 12 variáveis e 2 a 16 cláusulas, e mais 500 palavras aleatórias sobre $\\Sigma$ (quase todas "
-   "malformadas). A MT é executada em todas, e sua resposta é comparada com a SCC e, até 12 variáveis, "
-   "com a força bruta.")
+50 instâncias de cada família (1 a 12 variáveis, 2 a 16 cláusulas) e 200 palavras aleatórias sobre
+$\Sigma$, quase todas malformadas. A resposta da MT é comparada com a das componentes fortemente
+conexas e, até 12 variáveis, também com a força bruta.
+""")
 code(r'''
-# Compara a MT com a referência (SCC e força bruta) em instâncias geradas e palavras aleatórias.
+# MT × referência (SCC e força bruta) em instâncias geradas e palavras aleatórias.
 import random
 
 from algoritmo_referencia import comparar_com_mt
@@ -579,347 +505,314 @@ rng = random.Random(2026)
 linhas = []
 for familia in FAMILIAS:
     palavras = [gerar_instancia(familia, rng.randint(1, 12), rng.randint(2, 16), rng.randrange(10**9)).palavra
-                for _ in range(100)]
+                for _ in range(50)]
     r = comparar_com_mt(palavras)
-    satisfativeis = sum(1 for x in r["linhas"] if x["referencia_scc"])
-    linhas.append((familia, r["total"], satisfativeis, r["concordam"], r["divergem"], r["interrompidas"]))
-aleatorias = ["".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 14))) for _ in range(500)]
+    linhas.append((familia, r["total"], r["concordam"], r["divergem"]))
+aleatorias = ["".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 14))) for _ in range(200)]
 r = comparar_com_mt(aleatorias)
-linhas.append(("palavras aleatórias sobre Σ", r["total"], sum(1 for x in r["linhas"] if x["referencia_scc"]),
-               r["concordam"], r["divergem"], r["interrompidas"]))
-comparacao = pd.DataFrame(linhas, columns=["origem", "execuções", "satisfatíveis (ref.)", "concordam",
-                                           "divergem", "interrompidas"])
-print(f"Total: {comparacao['concordam'].sum()} de {comparacao['execuções'].sum()} execuções concordam com a referência.")
-comparacao
+linhas.append(("palavras aleatórias sobre Σ", r["total"], r["concordam"], r["divergem"]))
+pd.DataFrame(linhas, columns=["origem", "execuções", "concordam", "divergem"])
 ''')
 
-md("## 4.5 Teste de mutação\n\n" + doc("etapa5_testes.md", "5. Teste de mutação")
-   + "\n\nA célula abaixo repete o teste de mutação: as 7 mutações, sobre os casos da seção 4.3 e 300 "
-     "instâncias geradas.")
+# ================================================================ 5. Análise de complexidade
+md(r"""
+# 5. ANÁLISE DE COMPLEXIDADE
+
+## 5.1 Método
+
+- **Medida principal:** o número de transições da MT (passos). O tempo em segundos é complementar.
+- **Tamanhos:** 30 tamanhos de palavra, de 14 a 465 símbolos ($m = n = 2, \dots, 31$).
+- **Séries:** `principal` (50% satisfatíveis e 50% insatisfatíveis, por construção), `aleatoria`
+  (uniforme, com $m/n = 1$) e `pior_caso` (cadeias longas de implicação).
+- **Instâncias × execuções:** em cada tamanho, **20 instâncias** (fórmulas diferentes) e **10
+  execuções** de cada uma. Como a MT é determinística, as 10 execuções dão o mesmo número de passos
+  (isso é verificado); elas servem para medir o tempo, que varia. As barras de erro dos passos vêm,
+  portanto, das 20 instâncias.
+- **Limite de passos:** o dobro de uma cota superior teórica. Uma execução que o atingisse seria
+  registrada como interrompida.
+- **Ajustes:** potência $T \approx a N^b$ (regressão log-log, que estima o expoente $b$) e as
+  referências $cN$, $cN^2$, $cN^3$ e $a e^{bN}$.
+
+## 5.2 Gerador de instâncias e funções de medição
+""")
+escrever_modulo("src/experimentos.py", "SRC", r"""
+As séries e os 30 tamanhos; `medir_execucao` (cronometra só o `execute()`); a agregação (média, desvio
+padrão e IC 95%); o ajuste dos modelos de crescimento; o modelo de custo da seção 2.6; e os gráficos.
+""")
+md("**Os 30 tamanhos de palavra.** $m$ cláusulas, $n$ variáveis, $k$ bits por nome e $|w| = m(2k + 5)$.")
 code(r'''
-# Teste de mutação: altera uma transição de δ por vez e verifica se as respostas passam a divergir.
-from algoritmo_referencia import decidir_referencia
+# Tabela dos tamanhos usados nas três séries.
+import experimentos as ex
+from codificacao import largura_nomes, tamanho_palavra
 
-mutacoes = [  # (descrição, (estado, símbolo), nova transição)
-    ("fase 3 aceita em vez de rejeitar", ("f3_confere_d", "+f"), ("q_aceita", "+f", "R")),
-    ("partida expandida tratada como não disparada", ("p_fim_le", "+e"), ("p_nao_condena", "+e", "L")),
-    ("comparação trata bit 1 como igual a 0", ("c_compara_0", "1"), ("c_varre_0", "1*", "R")),
-    ("candidata de nome mais longo não é descartada", ("c_confere_final", "0"), ("c_varre_final", "0", "R")),
-    ("validação aceita cláusula com um só literal", ("v3", ")"), ("v7", ")", "R")),
-    ("sobrevivente da comparação não é disparada", ("c_aplica", "-c"), ("c_aplica", "-", "L")),
-    ("propagação ignora a parceira à esquerda", ("p_qual_literal", "|"), ("p_vai_barra", "|", "R")),
-]
-rng = random.Random(77)
-palavras = [c.entrada for c in testes.CASOS if c.esperado != "ValueError"]
-palavras += [gerar_instancia(rng.choice(FAMILIAS), rng.randint(1, 8), rng.randint(2, 10), s).palavra
-             for s in range(300)]
-esperado = {w: decidir_referencia(w) is True for w in palavras}
-
-linhas = []
-for descricao, chave, nova in mutacoes:
-    delta_mutante = dict(definicao.DELTA)
-    delta_mutante[chave] = nova
-
-    class Mutante(TuringMachine):            # mesma máquina, com uma transição alterada
-        delta = delta_mutante
-
-    erradas = sum(Mutante(w).execute(10**6)[0] != esperado[w] for w in palavras)
-    linhas.append((descricao, f"δ{chave}", f"{erradas} de {len(palavras)}", "sim" if erradas else "NÃO"))
-pd.DataFrame(linhas, columns=["mutação", "transição alterada", "respostas erradas", "detectada?"])
+tamanhos = pd.DataFrame([(m, n, largura_nomes(n), tamanho_palavra(m, largura_nomes(n)))
+                         for n, m in ex.SERIES_PADRAO[0].tamanhos()],
+                        columns=["m", "n", "k", "|w|"])
+tamanhos.T
 ''')
-md("## 4.6 Limitações dos testes\n\n" + doc("etapa5_testes.md", "6. Limitações dos testes"))
-
-# ---------------------------------------------------------------- 5. Análise de complexidade
-md("# 5. ANÁLISE DE COMPLEXIDADE\n\n## 5.1 Objetivo e medidas\n\n" + doc("etapa6_experimentos.md", "1. Objetivo e medidas"))
-md("## 5.2 Desenho experimental\n\n" + doc("etapa6_experimentos.md", "2. Desenho experimental"))
-md("## 5.3 Código do experimento\n\nO módulo `experimentos.py` contém o gerador das séries, as funções de "
-   "medição, a agregação, os ajustes de modelos e os gráficos.")
-EXPLICA_EXP = {
-    "Desenho experimental": "A docstring resume o desenho: séries, 30 tamanhos, 20 instâncias por tamanho "
-        "e 10 execuções por instância, com a diferença entre instância e execução.",
-    "Séries e tamanhos": "As três séries, os tamanhos ($m = n = 2 \\dots 31$), a semente de cada instância "
-        "e o limite de passos derivado do custo teórico.",
-    "Medição": "`medir_execucao` cronometra só o `execute()`. `executar_serie` gera as instâncias, obtém a "
-        "resposta de referência e registra uma linha por execução: tamanho, n, m, passos, tempo, "
-        "resultado e concordância. `executar_experimento` salva o CSV e o ambiente.",
-    "Agregação": "`por_instancia` junta as 10 execuções de cada instância (passos, que devem ser iguais, e "
-        "mediana do tempo). `resumo_por_tamanho` calcula média, desvio padrão e IC 95% por tamanho.",
-    "Ajuste de modelos de crescimento": "Potência livre (regressão log-log, com IC do expoente), "
-        "referências $cN$, $cN^2$ e $cN^3$ e exponencial, comparadas pelo erro relativo médio e pelo $R^2$.",
-    "Teste do modelo de custo da Etapa 3": "`contar_trabalho` calcula, **sem executar a MT**, quantas "
-        "chamadas da sub-rotina ela fará; `ajustar_modelo_custo` testa "
-        "$T \\approx C(\\alpha k + \\beta)N + \\gamma \\cdot 2mN$; `expoente_local` mede a inclinação "
-        "log-log em janelas de tamanhos.",
-    "Gráficos": "Estilo comum (paleta de três cores validada para daltonismo, grade discreta) e as "
-        "funções dos sete gráficos.",
-}
-escrever_modulo("src/experimentos.py", "SRC", EXPLICA_EXP, "Desenho experimental")
 
 md(r"""
-## 5.4 Obtenção dos dados
+## 5.3 Dados do experimento
 
-Escolha em `MODO` de onde vêm os dados:
+O experimento completo (3 séries × 30 tamanhos × 20 instâncias × 10 execuções = 18.000 execuções) leva
+cerca de 1h40 num computador comum. Por isso, `MODO` define de onde vêm os dados:
 
-| `MODO` | O que faz | Tempo aproximado |
-|---|---|---|
-| `"carregar"` (padrão) | usa o CSV do experimento completo, da pasta `resultados/` ou baixado de `URL_DADOS`; se não for possível obtê-lo, cai automaticamente para `"rapido"` | segundos |
-| `"rapido"` | roda agora uma versão reduzida: 3 séries × 30 tamanhos × 4 instâncias × 1 execução. Serve para demonstração e **não** cumpre o mínimo de 20 instâncias e 10 execuções | poucos minutos |
-| `"completo"` | roda agora o experimento inteiro: 18.000 execuções | cerca de 2 horas ou mais no Colab |
-
-Os textos das seções 5 e 6 citam os valores do **experimento completo**, que é o resultado registrado
-do trabalho.
+- `"carregar"` (padrão): usa o CSV do experimento completo publicado no repositório, em segundos. Se o
+  download falhar, cai para `"rapido"`.
+- `"rapido"`: roda agora uma versão reduzida (4 instâncias, 1 execução), só para demonstração.
+- `"completo"`: repete o experimento inteiro.
 """)
 code(r'''
-# Escolha da origem dos dados: "carregar", "rapido" ou "completo".
+# Origem dos dados: "carregar", "rapido" ou "completo".
 MODO = "carregar"
 ''')
+md("A célula seguinte obtém os dados e confere a execução: determinismo, concordância com a referência e "
+   "execuções interrompidas.")
 code(r'''
-# Obtém os dados conforme MODO e carrega-os num DataFrame (uma linha por execução).
+# Obtém os dados conforme MODO e confere a execução.
 import dataclasses
 import urllib.request
-
-import experimentos as ex
 
 CSV_COMPLETO = os.path.join(RESULTADOS, "dados_experimentais.csv")
 
 
 def obter_dados(modo):
-    """Devolve (DataFrame, descrição da origem) segundo o modo escolhido."""
+    """Devolve o DataFrame de execuções (uma linha por execução) segundo o modo escolhido."""
+    if modo == "carregar" and not os.path.exists(CSV_COMPLETO):
+        try:
+            urllib.request.urlretrieve(URL_DADOS, CSV_COMPLETO)
+        except Exception as erro:
+            print(f"Não foi possível baixar o CSV ({erro}); rodando a versão reduzida.")
+            modo = "rapido"
     if modo == "carregar":
-        if not os.path.exists(CSV_COMPLETO):
-            try:
-                print("Baixando os dados do experimento completo de", URL_DADOS)
-                urllib.request.urlretrieve(URL_DADOS, CSV_COMPLETO)
-            except Exception as erro:
-                print(f"Não foi possível obter o CSV ({erro}). Rodando a versão reduzida.")
-                modo = "rapido"
-        if modo == "carregar":
-            return ex.carregar_dados(CSV_COMPLETO), "experimento completo (CSV registrado)"
-    if modo == "rapido":
-        series = [dataclasses.replace(s, instancias=4, execucoes=1) for s in ex.SERIES_PADRAO]
-        pasta = os.path.join(RESULTADOS, "rapido")
-    else:
-        series, pasta = list(ex.SERIES_PADRAO), RESULTADOS
+        return ex.carregar_dados(CSV_COMPLETO)
+    series = [dataclasses.replace(s, instancias=4, execucoes=1) for s in ex.SERIES_PADRAO] \
+        if modo == "rapido" else list(ex.SERIES_PADRAO)
+    pasta = os.path.join(RESULTADOS, modo)
     ex.executar_experimento(series, pasta, progresso=print)
-    return ex.carregar_dados(os.path.join(pasta, "dados_experimentais.csv")), f"execução '{modo}' neste ambiente"
+    return ex.carregar_dados(os.path.join(pasta, "dados_experimentais.csv"))
 
 
-df, origem_dos_dados = obter_dados(MODO)
-print(f"Dados: {origem_dos_dados} — {len(df):,} execuções.".replace(",", "."))
-df.head()
-''')
-
-md("## 5.5 Verificações da execução\n\nAntes de analisar, conferimos o determinismo, a concordância com a "
-   "referência e as execuções interrompidas.")
-code(r'''
-# Agrega por instância e por tamanho e confere a execução.
+df = obter_dados(MODO)
 resumo = ex.resumo_por_tamanho(df)
 inst = ex.trabalho_por_instancia(ex.por_instancia(df))
-
-print("execuções                 :", len(df))
-print("instâncias distintas      :", len(inst))
-print("tamanhos por série        :", resumo.groupby("serie", sort=False)["tamanho"].nunique().to_dict())
-print("instâncias por tamanho    :", int(resumo["instancias"].min()), "| execuções por instância:",
-      int(resumo["execucoes_por_instancia"].min()))
-print("determinismo (grupos)     :", int(resumo["deterministico"].sum()), "de", len(resumo),
-      "com o mesmo número de passos nas execuções repetidas")
-print(f"concordância com SCC      : {100 * df['concorda'].mean():.2f}%")
-print("execuções interrompidas   :", int(resumo["interrompidas"].sum()),
-      f"| maior fração do limite usada: {100 * resumo['maior_fracao_do_limite'].max():.1f}%")
+print(f"execuções: {len(df)} | instâncias: {len(inst)} | tamanhos por série: {resumo['tamanho'].nunique()}")
+print(f"determinismo: {int(resumo['deterministico'].sum())} de {len(resumo)} grupos com passos idênticos nas repetições")
+print(f"concordância com a referência: {100 * df['concorda'].mean():.2f}% | "
+      f"interrompidas: {int(resumo['interrompidas'].sum())}")
 ''')
-
-md("## 5.6 Tabela de resultados por tamanho\n\nMédia, desvio padrão e intervalo de confiança de 95% dos "
-   "passos; tempo médio (média das medianas de cada instância) e proporção de instâncias satisfatíveis.")
+md("**Média de passos por tamanho**, nas três séries. A tabela completa, com desvio padrão, IC 95% e tempo, "
+   "está em `resultados/resumo_por_tamanho.csv`.")
 code(r'''
-# Resumo por série e tamanho (os mesmos números do arquivo resultados/resumo_por_tamanho.csv).
-def formatar(tabela, formatos):
-    """Cópia da tabela com colunas numéricas convertidas em texto (milhar com ponto, decimal com vírgula)."""
-    tabela = tabela.copy()
-    for coluna, formato in formatos.items():
-        tabela[coluna] = tabela[coluna].map(lambda v: formato.format(v).replace(",", "_").replace(".", ",")
-                                            .replace("_", "."))
-    return tabela
-
-
-tabela = resumo[["serie", "tamanho", "m", "k", "passos_media", "passos_dp", "ic95_passos",
-                 "passos_min", "passos_max", "tempo_media_s", "proporcao_sat"]].copy()
-tabela.columns = ["série", "|w|", "n = m", "k", "passos (média)", "desvio padrão", "IC 95% (±)",
-                  "mín.", "máx.", "tempo médio (s)", "fração SAT"]
-inteiro = "{:,.0f}"
-formatar(tabela, {"passos (média)": inteiro, "desvio padrão": inteiro, "IC 95% (±)": inteiro, "mín.": inteiro,
-                  "máx.": inteiro, "tempo médio (s)": "{:.4f}", "fração SAT": "{:.0%}"})
+# Média de passos: uma linha por tamanho, uma coluna por série.
+tabela = resumo.pivot_table(index=["tamanho", "m"], columns="serie", values="passos_media")[list(ex.NOMES)]
+tabela.columns = [ex.NOMES[c] for c in tabela.columns]
+for coluna in tabela.columns:
+    tabela[coluna] = tabela[coluna].map(lambda v: f"{v:,.0f}".replace(",", "."))
+tabela
 ''')
 
-ETAPA6 = ler_doc("etapa6_experimentos.md")
-GRAFICOS = [
-    ("4.1 Passos", "5.7 Gráfico 1 — Passos × tamanho da entrada",
-     "Média de passos por tamanho, com barras de erro iguais ao desvio padrão entre as 20 instâncias.",
-     "fig = ex.grafico_passos(resumo)"),
-    ("4.2 Comparação", "5.8 Gráfico 2 — Comparação com curvas de referência",
-     "Crescimento observado contra as curvas $cN$, $cN^2$, $cN^3$ e exponencial, ajustadas aos dados, em "
-     "escala linear (acima) e log-log (abaixo). Em seguida, a tabela de ajustes.",
-     "fig = ex.grafico_comparacao(resumo)"),
-    ("4.3 Tempo", "5.9 Gráficos 3 e 5 — Tempo de execução",
-     "Tempo em segundos × tamanho (Gráfico 3) e tempo × número de passos (Gráfico 5).",
-     "fig = ex.grafico_tempo(resumo)\nplt.show()\nfig = ex.grafico_tempo_por_passo(inst)"),
-    ("4.4 Expoente", "5.10 Gráfico 4 — Expoente local",
-     "Inclinação de $\\log T \\times \\log N$ em janelas de 7 tamanhos consecutivos.",
-     "fig = ex.grafico_expoente_local(resumo)"),
-    ("4.5 Instâncias", "5.11 Gráfico 6 — Satisfatíveis × insatisfatíveis",
-     "Média de passos separando instâncias satisfatíveis e insatisfatíveis, em cada série.",
-     "fig = ex.grafico_sat_unsat(inst)"),
-    ("4.6 Teste", "5.12 Gráfico 7 — Teste do modelo de custo",
-     "Passos medidos contra passos previstos pelo modelo de custo da Etapa 3, uma marca por instância. "
-     "Em seguida, os coeficientes ajustados e o crescimento do trabalho em cada série.",
-     "fig = ex.grafico_modelo_custo(inst)"),
-]
-md("Os gráficos a seguir usam um estilo comum, definido em `estilo_graficos()`.")
-code(r'''
-# Aplica o estilo comum dos gráficos (superfície clara, grade discreta, paleta validada).
-import matplotlib.pyplot as plt
-
-ex.estilo_graficos()
-''')
-for titulo_doc, titulo_nb, intro, chamada in GRAFICOS:
-    md(f"## {titulo_nb}\n\n{intro}")
-    code(f"# {titulo_nb.split(' — ')[0]}: gera o gráfico a partir dos dados agregados e o exibe.\n{chamada}\nplt.show()")
-    if titulo_doc.startswith("4.2"):
-        code(r'''
-# Ajustes sobre a média de passos de cada série: expoente da potência livre (com IC 95%) e erro de cada modelo.
-ajustes = ex.tabela_ajustes(resumo)
-colunas = {"serie": "série", "expoente_b": "expoente b", "ic95_b_inf": "IC 95% inf.", "ic95_b_sup": "IC 95% sup.",
-           "r2_potencia": "R² (log)", "mape_linear": "erro c·N", "mape_quadratico": "erro c·N²",
-           "mape_cubico": "erro c·N³", "mape_exponencial": "erro a·e^(bN)", "mape_potencia": "erro a·N^b"}
-ajustes = ajustes[list(colunas)].rename(columns=colunas)
-formatos = {c: "{:.2f}" for c in ["expoente b", "IC 95% inf.", "IC 95% sup."]}
-formatos["R² (log)"] = "{:.4f}"
-formatos.update({c: "{:.0%}" for c in ajustes.columns if c.startswith("erro")})
-formatar(ajustes, formatos)
-''')
-    if titulo_doc.startswith("4.6"):
-        code(r'''
-# Coeficientes do modelo de custo e crescimento do trabalho em cada série.
-ajuste_custo = ex.ajustar_modelo_custo(inst)
-print(f"α = {ajuste_custo['alfa']:.3f}   β = {ajuste_custo['beta']:.3f}   γ = {ajuste_custo['gama']:.3f}")
-print(f"R² = {ajuste_custo['r2']:.6f}   erro relativo mediano = {100 * ajuste_custo['erro_relativo_mediano']:.2f}%"
-      f"   maior erro = {100 * ajuste_custo['erro_relativo_max']:.2f}%")
-faixa = (ex.expoente_aparente_do_modelo(resumo, ajuste_custo, lambda m: 0 * m),
-         ex.expoente_aparente_do_modelo(resumo, ajuste_custo, lambda m: 2 * m))
-print(f"faixa de expoentes do modelo nestes tamanhos: {faixa[0]:.2f} (E_s = 0) a {faixa[1]:.2f} (E_s = 2m)")
-ex.mecanismo_por_serie(inst).round(3)
-''')
-    md("**Interpretação.** " + doc("etapa6_experimentos.md", titulo_doc, nivel=3))
-
-md("## 5.13 Números de destaque\n\nValores citados na discussão, calculados a partir dos dados.")
-code(r'''
-# Números citados na discussão: proporção SAT da série aleatória, variação entre instâncias,
-# razão de custo entre insatisfatíveis e satisfatíveis e relação entre tempo e passos.
-import numpy as np
-
-aleatoria = inst[inst["serie"] == "aleatoria"]
-print(f"série aleatória: {aleatoria['satisfativel_ref'].mean():.0%} das instâncias são satisfatíveis")
-for serie in dict.fromkeys(inst["serie"]):
-    g = inst[inst["serie"] == serie]
-    maior = g[g["tamanho"] == g["tamanho"].max()]
-    sat, unsat = maior[maior["satisfativel_ref"]]["passos"], maior[~maior["satisfativel_ref"]]["passos"]
-    texto = f"série {serie}, |w| = {g['tamanho'].max()}: coef. de variação = {maior['passos'].std() / maior['passos'].mean():.2f}"
-    if len(sat) and len(unsat):
-        texto += f"; insatisfatíveis / satisfatíveis = {unsat.mean() / sat.mean():.1f}×"
-    print(texto)
-inclinacao = np.polyfit(np.log(inst["passos"]), np.log(inst["tempo_mediana_s"]), 1)[0]
-grandes = inst[inst["passos"] >= 100_000]
-print(f"tempo × passos: inclinação log-log = {inclinacao:.3f}; "
-      f"mediana de {1e9 * (grandes['tempo_mediana_s'] / grandes['passos']).median():.0f} ns por passo")
-''')
-
-# ---------------------------------------------------------------- 6. Discussão
-md("# 6. DISCUSSÃO\n\n" + "Os valores citados referem-se ao experimento completo (seção 5).\n\n"
-   + limpar(secao(ETAPA6, "5. Discussão"), subir=1))
-md("## Tabela comparativa: complexidade teórica × resultado empírico\n\n" + doc("etapa6_experimentos.md", "6. Tabela comparativa"))
-md("## Limitações do estudo\n\n" + doc("etapa6_experimentos.md", "7. Limitações do estudo"))
 md(r"""
-## Dificuldades encontradas
+## 5.4 Gráfico 1 — Passos × tamanho da entrada
 
-1. **Algoritmos de SCC não cabem numa fita.** Tarjan e Kosaraju dependem de pilha, recursão e acesso
-   direto à memória. A solução foi decidir o **mesmo critério** (x e ¬x mutuamente alcançáveis) por
-   marcação iterativa sobre a própria fórmula, com demonstração de correção (seções 2.5 e 2.6).
-2. **Comparar nomes de variáveis distantes na fita.** A comparação ingênua, par a par, seria muito
-   cara. A comparação em paralelo (um bit guardado no estado, uma varredura conferindo todas as
-   candidatas) resolveu o problema com poucos estados.
-3. **Sub-rotina sem pilha de chamadas.** O marcador `#P`/`#Q` no início da fita passou a servir também
-   como endereço de retorno, o que evitou duplicar os 19 estados da sub-rotina.
-4. **Tamanho da função de transição.** Com 734 transições, escrever $\delta$ à mão seria inviável e
-   sujeito a erros. A solução foi construir $\delta$ por regras e gerar todas as tabelas do relatório
-   a partir do código, com testes que falham se documentação e máquina divergirem.
-5. **Template do enunciado.** A anotação `Dict[(str, str), (str, str, str)]` lança `TypeError` nas
-   versões de Python usadas pelo Colab; foi corrigida para `Dict[Tuple[str, str], Tuple[str, str, str]]`.
-6. **Tempo de simulação.** Instâncias com algumas centenas de símbolos exigem dezenas de milhões de
-   passos. Um laço de execução otimizado (mesma $\delta$) e um piloto de calibração permitiram rodar as
-   18.000 execuções em cerca de 1h40, mas esse tempo limitou a faixa de tamanhos.
-7. **Expectativa não confirmada.** Esperava-se que fórmulas aleatórias com $m/n = 1$ misturassem
-   casos satisfatíveis e insatisfatíveis, mas 98% foram satisfatíveis nesses tamanhos. A proporção
-   equilibrada foi garantida, por construção, na série principal.
-8. **Testes que poderiam passar por acaso.** O teste de mutação mostrou que os testes detectam erros
-   reais e revelou que dois tipos de erro só são pegos por casos escritos à mão.
+Média de passos por tamanho; as barras de erro são o desvio padrão entre as 20 instâncias.
+
+**O que observar:** o crescimento é claramente mais que linear nas três séries. A dispersão é grande nas
+séries principal e aleatória, porque fórmulas do mesmo tamanho exigem trabalhos muito diferentes, e
+regular no pior caso.
+""")
+code(r'''
+# Gráfico 1.
+ex.estilo_graficos()
+fig = ex.grafico_passos(resumo)
+plt.show()
+''')
+md(r"""
+## 5.5 Gráfico 2 — Identificação do padrão de crescimento
+
+Em escala log-log, uma potência $N^b$ aparece como uma reta de inclinação $b$, e uma exponencial como
+uma curva cada vez mais íngreme.
+
+**O que observar:** os pontos formam retas, e a exponencial se afasta deles. A inclinação está entre 2
+e 3.
+""")
+code(r'''
+# Gráfico 2.
+fig = ex.grafico_comparacao(resumo)
+plt.show()
+''')
+md(r"""
+**Tabela de ajustes.** O expoente $b$ estimado (com IC 95%) e o erro relativo médio de cada modelo. Os
+intervalos de confiança ficam inteiramente **entre 2 e 3**; os modelos linear e exponencial erram muito;
+entre os expoentes fixos, $N^2$ descreve melhor a série aleatória e $N^3$ o pior caso.
+""")
+code(r'''
+# Expoente da potência livre e erro relativo médio de cada modelo, por série.
+ajustes = ex.tabela_ajustes(resumo)
+pd.DataFrame({
+    "série": ajustes["serie"],
+    "expoente b": ajustes["expoente_b"].round(2),
+    "IC 95%": [f"[{a:.2f}; {b:.2f}]" for a, b in zip(ajustes["ic95_b_inf"], ajustes["ic95_b_sup"])],
+    "erro c·N": ajustes["mape_linear"].map("{:.0%}".format),
+    "erro c·N²": ajustes["mape_quadratico"].map("{:.0%}".format),
+    "erro c·N³": ajustes["mape_cubico"].map("{:.0%}".format),
+    "erro a·e^(bN)": ajustes["mape_exponencial"].map("{:.0%}".format),
+})
+''')
+md(r"""
+## 5.6 Gráfico 3 — Tempo de execução
+
+Tempo em segundos (mediana das 10 execuções de cada instância).
+
+**O que observar:** as curvas têm a mesma forma das de passos. O tempo é proporcional ao número de
+transições (cerca de 100 nanossegundos por passo neste simulador): ele mede a velocidade do Python, não
+a complexidade da máquina.
+""")
+code(r'''
+# Gráfico 3.
+fig = ex.grafico_tempo(resumo)
+plt.show()
+''')
+md(r"""
+## 5.7 Gráfico 4 — Por que cada série cresce como cresce
+
+Para cada instância, contamos em Python, **sem executar a MT**, quantas vezes ela chamará a sub-rotina
+(partidas, expansões e conferências) e ajustamos $T \approx C(\alpha k + \beta)N + \gamma \cdot 2mN$,
+o custo previsto na seção 2.6. Se a análise teórica estiver certa, os pontos caem sobre a diagonal.
+""")
+code(r'''
+# Gráfico 4.
+fig = ex.grafico_modelo_custo(inst)
+plt.show()
+''')
+md(r"""
+**Coeficientes do modelo.** Eles têm significado: $\alpha \approx 2$ varreduras por bit do nome,
+$\beta \approx 6$ varreduras fixas por chamada e $\gamma \approx 4$ por partida. O que diferencia as
+séries é quantas ocorrências cada partida alcança ($E_s$, expansões por partida).
+""")
+code(r'''
+# Coeficientes ajustados e crescimento das expansões por partida em cada série.
+ajuste = ex.ajustar_modelo_custo(inst)
+print(f"α = {ajuste['alfa']:.2f}   β = {ajuste['beta']:.2f}   γ = {ajuste['gama']:.2f}   "
+      f"R² = {ajuste['r2']:.5f}   erro mediano = {100 * ajuste['erro_relativo_mediano']:.1f}%")
+mecanismo = ex.mecanismo_por_serie(inst)
+pd.DataFrame({"série": mecanismo["serie"],
+              "E_s no maior tamanho": mecanismo["E_por_partida_maior_m"].round(1),
+              "E_s cresce como m^": mecanismo["expoente_E_por_partida_em_m"].round(2),
+              "passos crescem como N^": mecanismo["expoente_passos_em_N"].round(2)})
+''')
+md(r"""
+## 5.8 Tabela comparativa: complexidade teórica × resultado empírico
+
+Valores do experimento completo.
+
+| Aspecto | Complexidade teórica | Resultado empírico |
+|---|---|---|
+| **Tempo** | 2-SAT: $O(n + m)$ numa máquina RAM. Esta MT: $\Omega(N^2)$ a $O(N^3)$ (seção 2.6) | $N^{2,25}$ (aleatória), $N^{2,49}$ (principal), $N^{2,67}$ (pior caso; 2,94 com $k$ fixo) |
+| **Crescimento** | polinomial | polinomial, entre quadrático e cúbico; linear e exponencial rejeitados (erros de 93% a 386%) |
+| **Modelo computacional** | MT de fita única: cada acesso à memória é uma varredura | o modelo de custo explica os passos com $R^2 = 0{,}99999$; o tempo em segundos é proporcional aos passos |
+| **Observações** | a teoria dá a faixa, mas não onde cada tipo de instância cai | insatisfatíveis custam de 2 a 10 vezes mais; nenhuma execução interrompida; 100% de concordância com a referência |
 """)
 
-# ---------------------------------------------------------------- 7. Conclusão
+# ================================================================ 6. Discussão
+md(r"""
+# 6. DISCUSSÃO
+
+**Padrão de crescimento.** Polinomial, entre quadrático e cúbico: $N^{2,25}$ na série aleatória,
+$N^{2,49}$ na principal e $N^{2,67}$ no pior caso (2,94 quando a largura $k$ dos nomes fica fixa). Os
+modelos linear e exponencial foram rejeitados pelos dados.
+
+**Teoria × prática.** 2-SAT é linear numa RAM, mas a MT precisa de $\Omega(N^2)$ a $O(N^3)$ passos,
+porque cada operação elementar vira varreduras da fita: comparar dois nomes custa $O(kN)$, achar a
+próxima ocorrência disparada custa $O(N)$, e a alcançabilidade é calculada a partir de cada uma das
+$2m$ ocorrências. O modelo de custo derivado da definição formal explica os passos medidos quase
+exatamente. O pior caso fica abaixo de $N^3$ na faixa medida por dois motivos: $k$ cresce com $n$
+(assintoticamente, o pior caso é $\Theta(N^3/\log N)$), e termos de ordem menor ainda pesam.
+
+**Satisfatíveis × insatisfatíveis.** As instâncias insatisfatíveis custam de 2 a 10 vezes mais: os
+literais condenados alcançam cadeias longas, e a máquina só rejeita depois de testar todas as partidas.
+
+**Dificuldades encontradas.**
+1. Tarjan e Kosaraju não cabem numa fita, por dependerem de pilha, recursão e acesso direto. A solução
+   foi decidir o mesmo critério por marcação, com demonstração de correção.
+2. Comparar nomes distantes na fita: resolvido pela comparação em paralelo, com um bit guardado no estado.
+3. Sub-rotina sem pilha de chamadas: o marcador `#P`/`#Q` virou o endereço de retorno.
+4. $\delta$ com 734 transições: construída por regras, com as tabelas geradas do próprio código.
+5. Tempo de simulação, com dezenas de milhões de passos por execução: laço otimizado, e 18.000
+   execuções em cerca de 1h40.
+6. A série aleatória saiu 98% satisfatível, porque o limiar $m/n = 1$ é assintótico (Bollobás et al.,
+   2001). A proporção equilibrada foi garantida pela série principal.
+
+**Limitações.** Tamanhos até 465 símbolos, por causa do tempo de simulação; razão $m/n$ fixa; pior caso
+construído, não demonstrado; tempos medidos num único computador.
+""")
+
+# ================================================================ 7. Conclusão
 md(r"""
 # 7. CONCLUSÃO
 
-## Principais aprendizados
+**Resultados alcançados.**
+- Uma MT de fita única, com 51 estados, 32 símbolos e 734 transições, que decide $L_{2SAT}$, com prova
+  de correção.
+- Implementação fiel ao template, com fita infinita, contador de passos e limite de passos.
+- 33 testes e 100% de concordância com algoritmos independentes.
+- 18.000 execuções mostrando crescimento polinomial entre $N^{2,25}$ e $N^{2,67}$, explicado pelo modelo
+  de custo teórico.
 
-- **Decidir o mesmo critério não é executar o mesmo algoritmo.** A MT decide exatamente a condição do
-  teorema de Aspvall, Plass e Tarjan, mas por um procedimento adequado a uma fita. Isso exigiu
-  demonstrar que o procedimento é correto, em vez de apenas confiar no algoritmo conhecido.
-- **Técnicas de programação de Máquinas de Turing** — armazenamento no estado, múltiplas trilhas,
-  marcadores e sub-rotinas — tornam viável uma máquina com dezenas de estados que resolve um problema
-  não trivial.
-- **O modelo de computação tem custo.** Um problema linear numa máquina RAM passou a exigir tempo entre
-  $N^{2}$ e $N^{3}$ numa MT de fita única, porque cada acesso à memória vira uma varredura da fita.
-- **Análise empírica exige método:** distinguir instâncias de execuções, reportar a variação, estimar o
-  expoente pelos dados, sem escolhê-lo antes, e testar o próprio modelo teórico contra a medição.
+**Principais aprendizados.**
+1. Decidir o mesmo critério de um algoritmo não é executar o algoritmo: foi preciso provar que o novo
+   procedimento é correto.
+2. Técnicas de programação de MT (armazenamento no estado, múltiplas trilhas, marcadores) tornam viável
+   uma máquina não trivial.
+3. O modelo de computação tem custo: o que é linear numa RAM vira polinomial de grau maior numa fita.
+4. A análise empírica exige separar instâncias de execuções e estimar o padrão a partir dos dados.
 
-## Resultados alcançados
-
-- Uma MT determinística de fita única, com 51 estados, 32 símbolos de fita e 734 transições, que
-  **decide L2SAT**, com demonstração de correção e definição formal gerada a partir do próprio código.
-- Implementação em Python fiel ao template, com fita infinita, contagem de passos, limite de passos e
-  histórico.
-- Validação com 33 testes automatizados, comparação com algoritmos independentes (100% de
-  concordância) e teste de mutação (todas as mutações detectadas).
-- Experimento com 18.000 execuções: crescimento polinomial entre $N^{2,25}$ e $N^{2,67}$, conforme o tipo
-  de instância, explicado quase exatamente ($R^2 \approx 0{,}99999$) pelo modelo de custo da análise
-  teórica.
-
-## Limitações do estudo
-
-Tamanhos limitados a 465 símbolos pelo tempo de simulação; razão $m/n$ fixa; pior caso construído, não
-demonstrado; tempos medidos num único computador (detalhes na seção 6).
-
-## Possíveis melhorias futuras
-
-1. **Parada antecipada** e **testar cada literal uma só vez**, reduzindo o número de partidas, com nova
-   demonstração de correção e nova medição.
-2. **Versão com várias fitas**, comparando o custo medido com o da simulação em fita única.
-3. **Simulador mais rápido** (por exemplo, em linguagem compilada) para medir tamanhos maiores e separar
-   $N^3$ de $N^3/\log N$.
-4. **Outras razões $m/n$** e outras famílias de instâncias, para mapear melhor a dependência do custo em
-   relação à estrutura do grafo de implicação.
+**Melhorias futuras.** Testar cada literal uma só vez e parar antecipadamente, para gastar menos
+passos; comparar com uma versão de várias fitas; usar um simulador mais rápido para medir tamanhos
+maiores; explorar outras razões $m/n$.
 """)
 
-# ---------------------------------------------------------------- 8. Referências
-md("# 8. REFERÊNCIAS\n\n" + doc("etapa2_fundamentacao.md", "Referências") + "\n\n"
-   + limpar(secao(ETAPA6, "Referências adicionais")).split("(As demais")[0].strip())
+# ================================================================ 8. Referências
+md(r"""
+# 8. REFERÊNCIAS
+
+ASPVALL, B.; PLASS, M. F.; TARJAN, R. E. A linear-time algorithm for testing the truth of certain
+quantified boolean formulas. *Information Processing Letters*, v. 8, n. 3, p. 121–123, 1979.
+
+BOLLOBÁS, B.; BORGS, C.; CHAYES, J. T.; KIM, J. H.; WILSON, D. B. The scaling window of the 2-SAT
+transition. *Random Structures & Algorithms*, v. 18, n. 3, p. 201–256, 2001.
+
+EVEN, S.; ITAI, A.; SHAMIR, A. On the complexity of timetable and multicommodity flow problems.
+*SIAM Journal on Computing*, v. 5, n. 4, p. 691–703, 1976.
+
+HOPCROFT, J. E.; MOTWANI, R.; ULLMAN, J. D. *Introduction to Automata Theory, Languages, and
+Computation*. 3. ed. Boston: Addison-Wesley, 2006.
+
+KROM, M. R. The decision problem for a class of first-order formulas in which all disjunctions are
+binary. *Zeitschrift für mathematische Logik und Grundlagen der Mathematik*, v. 13, p. 15–20, 1967.
+
+SHARIR, M. A strong-connectivity algorithm and its applications in data flow analysis.
+*Computers & Mathematics with Applications*, v. 7, n. 1, p. 67–72, 1981.
+
+SIPSER, M. *Introdução à Teoria da Computação*. Tradução da 2. ed. norte-americana. São Paulo:
+Thomson Learning, 2007.
+
+TARJAN, R. E. Depth-first search and linear graph algorithms. *SIAM Journal on Computing*, v. 1, n. 2,
+p. 146–160, 1972.
+""")
 
 
 # ================================================================ gravação
 def linhas_fonte(texto: str):
-    partes_ = texto.split("\n")
-    return [l + "\n" for l in partes_[:-1]] + [partes_[-1]]
+    partes = texto.split("\n")
+    return [l + "\n" for l in partes[:-1]] + [partes[-1]]
 
 
 def main() -> None:
+    # Requisito do enunciado: texto explicativo em Markdown antes de cada célula de código.
+    for k in range(1, len(celulas)):
+        if celulas[k][0] == "code" and celulas[k - 1][0] == "code":
+            raise SystemExit(f"Célula de código sem Markdown antes: {celulas[k][1].splitlines()[0]!r}")
     cells = []
     for i, (tipo, texto) in enumerate(celulas):
         base = {"cell_type": tipo, "id": f"{tipo[0]}{i:03d}", "metadata": {}, "source": linhas_fonte(texto)}

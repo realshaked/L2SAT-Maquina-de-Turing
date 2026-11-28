@@ -357,17 +357,6 @@ def ajustar_modelo_custo(inst) -> Dict[str, float]:
             "previsto": pred + 2 * N + 2}
 
 
-def expoente_local(N: Sequence[float], T: Sequence[float], janela: int = 7) -> List[Tuple[float, float]]:
-    """Inclinação de log T × log N em janelas deslizantes: mostra como o expoente muda com N."""
-    import numpy as np
-    N, T = np.asarray(N, float), np.asarray(T, float)
-    pontos = []
-    for i in range(len(N) - janela + 1):
-        _, b, _, _ = _regressao(np.log(N[i:i + janela]), np.log(T[i:i + janela]))
-        pontos.append((float(np.exp(np.mean(np.log(N[i:i + janela])))), b))
-    return pontos
-
-
 def tabela_ajustes(resumo) -> "object":
     """DataFrame com os ajustes de cada série (sobre a média de passos por tamanho)."""
     import pandas as pd
@@ -443,17 +432,6 @@ _MARCAS_N = (10, 20, 50, 100, 200, 500)
 _MARCAS_PASSOS = tuple(10.0 ** e for e in range(2, 10))
 
 
-def _rotular_curva(ax, x, y, texto: str, y_max: Optional[float] = None) -> None:
-    """Rótulo direto no último ponto visível da curva."""
-    import numpy as np
-    x, y = np.asarray(x), np.asarray(y)
-    visiveis = np.nonzero(y <= y_max)[0] if y_max is not None else np.arange(len(x))
-    if len(visiveis):
-        i = visiveis[-1]
-        ax.annotate(texto, (x[i], y[i]), xytext=(3, 0), textcoords="offset points", fontsize=8.5,
-                    color=TINTA_2, va="center")
-
-
 def grafico_passos(resumo, caminho: Optional[str] = None):
     """Gráfico 1: média de passos × tamanho, com barras de erro (desvio padrão), uma série por painel."""
     import matplotlib.pyplot as plt
@@ -478,12 +456,13 @@ def grafico_passos(resumo, caminho: Optional[str] = None):
 
 
 def grafico_comparacao(resumo, caminho: Optional[str] = None):
-    """Gráfico 2: crescimento observado × curvas de referência (escala linear e log-log)."""
+    """Gráfico 2: crescimento observado × curvas de referência ajustadas, em escala log-log
+    (nessa escala, uma potência N^b é uma reta de inclinação b)."""
     import matplotlib.pyplot as plt
     import numpy as np
     series = list(dict.fromkeys(resumo["serie"]))
-    fig, eixos = plt.subplots(2, len(series), figsize=(4.2 * len(series), 7.4))
-    for j, s in enumerate(series):
+    fig, eixos = plt.subplots(1, len(series), figsize=(4.2 * len(series), 4.0))
+    for ax, s in zip(eixos, series):
         g = resumo[resumo["serie"] == s]
         N, T = g["tamanho"].to_numpy(float), g["passos_media"].to_numpy(float)
         mods = ajustar_modelos(N, T)
@@ -491,32 +470,21 @@ def grafico_comparacao(resumo, caminho: Optional[str] = None):
         curvas = {"linear": mods["linear"]["c"] * Nf, "quadratico": mods["quadratico"]["c"] * Nf ** 2,
                   "cubico": mods["cubico"]["c"] * Nf ** 3,
                   "exponencial": mods["exponencial"]["a"] * np.exp(mods["exponencial"]["b"] * Nf)}
-        for i, ax in enumerate(eixos[:, j]):
-            y_max = T.max() * 1.25 if i == 0 else T.max() * 3
-            for nome, y in curvas.items():
-                if i == 0 and nome == "exponencial":       # no painel linear, só as potências (rótulo direto)
-                    continue
-                rot, tracejado = REFERENCIAS[nome]
-                ax.plot(Nf, y, color=TINTA_MUDA, linestyle=tracejado, linewidth=1.2,
-                        label=f"{rot} (erro médio {mods[nome]['mape']:.0%})")
-                if i == 0:
-                    _rotular_curva(ax, Nf, y, rot.split("·")[-1], y_max)
-            ax.plot(N, T, color=CORES[s], marker="o", linestyle="none",
-                    label=f"observado (ajuste: N^{_dec(mods['potencia']['b'])})")
-            ax.set_xlabel("tamanho da entrada |w| (símbolos)")
-            if i == 0:
-                ax.set_title(NOMES[s])
-                ax.set_ylim(0, y_max)
-                _formatar_eixo_passos(ax)
-            else:
-                _eixo_log(ax, "x", [m for m in _MARCAS_N if N.min() * 0.8 <= m <= N.max() * 1.25], lambda v, _: f"{v:g}")
-                _eixo_log(ax, "y", _MARCAS_PASSOS, _fmt_passos)
-                ax.set_ylim(T.min() / 3, y_max)
-                ax.legend(loc="upper left", fontsize=7.5)
-        eixos[0, j].set_ylabel("média de passos" if j == 0 else "")
-        eixos[1, j].set_ylabel("média de passos (escala log)" if j == 0 else "")
-    fig.suptitle("Gráfico 2 — Crescimento observado × curvas de referência ajustadas (acima: escala linear, "
-                 "potências; abaixo: log-log, com a exponencial)", color=TINTA, fontsize=12)
+        for nome, y in curvas.items():
+            rot, tracejado = REFERENCIAS[nome]
+            ax.plot(Nf, y, color=TINTA_MUDA, linestyle=tracejado, linewidth=1.2,
+                    label=f"{rot} (erro médio {mods[nome]['mape']:.0%})")
+        ax.plot(N, T, color=CORES[s], marker="o", linestyle="none",
+                label=f"observado (ajuste: N^{_dec(mods['potencia']['b'])})")
+        ax.set_title(NOMES[s])
+        ax.set_xlabel("tamanho da entrada |w| (símbolos, escala log)")
+        _eixo_log(ax, "x", [m for m in _MARCAS_N if N.min() * 0.8 <= m <= N.max() * 1.25], lambda v, _: f"{v:g}")
+        _eixo_log(ax, "y", _MARCAS_PASSOS, _fmt_passos)
+        ax.set_ylim(T.min() / 3, T.max() * 3)
+        ax.legend(loc="upper left", fontsize=7.5)
+    eixos[0].set_ylabel("média de passos (escala log)")
+    fig.suptitle("Gráfico 2 — Crescimento observado × curvas de referência ajustadas (escala log-log)",
+                 color=TINTA, fontsize=12)
     fig.tight_layout()
     if caminho:
         fig.savefig(caminho, bbox_inches="tight")
@@ -545,81 +513,8 @@ def grafico_tempo(resumo, caminho: Optional[str] = None):
     return fig
 
 
-def grafico_expoente_local(resumo, caminho: Optional[str] = None):
-    """Gráfico 4: expoente local (inclinação log-log em janelas de 7 tamanhos) × tamanho."""
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(7.2, 4.0))
-    for p, rot in ((1, "linear (N¹)"), (2, "quadrático (N²)"), (3, "cúbico (N³)")):
-        ax.axhline(p, color=EIXO, linewidth=1)
-        ax.text(1.01, p, rot, transform=ax.get_yaxis_transform(), va="center", ha="left",
-                color=TINTA_MUDA, fontsize=8.5)
-    centros = []
-    for s in dict.fromkeys(resumo["serie"]):
-        g = resumo[resumo["serie"] == s]
-        pts = expoente_local(g["tamanho"], g["passos_media"])
-        centros += [x for x, _ in pts]
-        ax.plot([x for x, _ in pts], [b for _, b in pts], color=CORES[s], marker="o", label=NOMES[s])
-    ax.set_xlabel("tamanho da entrada |w| (centro da janela, escala log)")
-    _eixo_log(ax, "x", [m for m in _MARCAS_N if min(centros) * 0.8 <= m <= max(centros) * 1.25], lambda v, _: f"{v:g}")
-    ax.set_ylabel("expoente local  d log T / d log N")
-    ax.set_ylim(0, 4)
-    ax.legend(loc="lower right", fontsize=8)
-    ax.set_title("Gráfico 4 — Expoente local do crescimento (janelas de 7 tamanhos)")
-    fig.tight_layout()
-    if caminho:
-        fig.savefig(caminho, bbox_inches="tight")
-    return fig
-
-
-def grafico_tempo_por_passo(inst, caminho: Optional[str] = None):
-    """Gráfico 5: tempo × passos para todas as instâncias (o tempo acompanha o número de passos?)."""
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    for s in dict.fromkeys(inst["serie"]):
-        g = inst[inst["serie"] == s]
-        ax.scatter(g["passos"], g["tempo_mediana_s"], s=10, color=CORES[s], alpha=0.6, linewidths=0, label=NOMES[s])
-    _eixo_log(ax, "x", _MARCAS_PASSOS, _fmt_passos)
-    _eixo_log(ax, "y", [10.0 ** e for e in range(-6, 2)], lambda v, _: f"{v:g}".replace(".", ","))
-    ax.set_xlim(inst["passos"].min() / 2, inst["passos"].max() * 2)
-    ax.set_ylim(inst["tempo_mediana_s"].min() / 2, inst["tempo_mediana_s"].max() * 2)
-    ax.set_xlabel("passos da MT (escala log)")
-    ax.set_ylabel("tempo, mediana de 10 execuções (s, log)")
-    ax.legend(loc="upper left", fontsize=8)
-    ax.set_title("Gráfico 5 — Tempo de execução × número de passos (uma marca por instância)")
-    fig.tight_layout()
-    if caminho:
-        fig.savefig(caminho, bbox_inches="tight")
-    return fig
-
-
-def grafico_sat_unsat(inst, caminho: Optional[str] = None):
-    """Gráfico 6: média de passos de instâncias satisfatíveis × insatisfatíveis, por série."""
-    import matplotlib.pyplot as plt
-    series = list(dict.fromkeys(inst["serie"]))
-    fig, eixos = plt.subplots(1, len(series), figsize=(4.2 * len(series), 3.6))
-    for ax, s in zip(eixos, series):
-        g = inst[inst["serie"] == s]
-        for sat, marcador, rot in ((True, "o", "satisfatíveis"), (False, "s", "insatisfatíveis")):
-            h = g[g["satisfativel_ref"] == sat].groupby("tamanho")["passos"].mean()
-            if len(h):
-                ax.plot(h.index, h.values, color=CORES[s], marker=marcador,
-                        linestyle="-" if sat else (0, (4, 2)), label=rot,
-                        markerfacecolor=CORES[s] if sat else FUNDO)
-        ax.set_title(NOMES[s])
-        ax.set_xlabel("tamanho da entrada |w| (símbolos)")
-        ax.set_ylim(bottom=0)
-        _formatar_eixo_passos(ax)
-        ax.legend(loc="upper left", fontsize=8)
-    eixos[0].set_ylabel("média de passos")
-    fig.suptitle("Gráfico 6 — Passos de instâncias satisfatíveis × insatisfatíveis", color=TINTA, fontsize=12)
-    fig.tight_layout()
-    if caminho:
-        fig.savefig(caminho, bbox_inches="tight")
-    return fig
-
-
 def grafico_modelo_custo(inst, caminho: Optional[str] = None):
-    """Gráfico 7: passos medidos × passos previstos pelo modelo de custo da Etapa 3 (uma marca por instância)."""
+    """Gráfico 4: passos medidos × passos previstos pelo modelo de custo da Etapa 3 (uma marca por instância)."""
     import matplotlib.pyplot as plt
     import numpy as np
     fit = ajustar_modelo_custo(inst)
@@ -638,7 +533,7 @@ def grafico_modelo_custo(inst, caminho: Optional[str] = None):
     ax.set_xlabel("passos previstos: chamadas × (α·k + β)·N + γ·partidas·N + 2N + 2")
     ax.set_ylabel("passos medidos")
     ax.legend(loc="upper left", fontsize=8)
-    ax.set_title(f"Gráfico 7 — Modelo de custo × medição (R² = {_dec(fit['r2'], 4)}, "
+    ax.set_title(f"Gráfico 4 — Modelo de custo × medição (R² = {_dec(fit['r2'], 4)}, "
                  f"erro mediano {_dec(100 * fit['erro_relativo_mediano'], 1)}%)")
     fig.tight_layout()
     if caminho:
@@ -694,10 +589,7 @@ def gerar_graficos(df, pasta: str) -> List[str]:
         (grafico_passos, resumo, "grafico1_passos_vs_tamanho.png"),
         (grafico_comparacao, resumo, "grafico2_comparacao_curvas.png"),
         (grafico_tempo, resumo, "grafico3_tempo_vs_tamanho.png"),
-        (grafico_expoente_local, resumo, "grafico4_expoente_local.png"),
-        (grafico_tempo_por_passo, inst, "grafico5_tempo_vs_passos.png"),
-        (grafico_sat_unsat, inst, "grafico6_sat_vs_unsat.png"),
-        (grafico_modelo_custo, inst_trabalho, "grafico7_modelo_de_custo.png"),
+        (grafico_modelo_custo, inst_trabalho, "grafico4_modelo_de_custo.png"),
     ]
     import matplotlib.pyplot as plt
     caminhos = []

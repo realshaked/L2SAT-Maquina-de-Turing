@@ -7,8 +7,9 @@ __pycache__/
 .venv/
 venv/
 
-# Dados temporários do modo "rapido" do notebook (o experimento oficial fica em resultados/)
+# Dados gerados pelos modos "rapido" e "completo" do notebook (o experimento oficial fica em resultados/)
 resultados/rapido/
+resultados/completo/
 
 # Configurações locais de editores e assistentes
 .claude/
