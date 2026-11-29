@@ -116,6 +116,9 @@ uma cadeia de implicações. Das duas últimas cláusulas, $x_3 \rightarrow x_4 
 logo $x_3 = 0$. Então $(\neg x_1 \lor x_3)$ força $x_1 = 0$ e $(\neg x_2 \lor x_3)$ força
 $x_2 = 0$, o que falsifica $(x_1 \lor x_2)$.
 
+Nesta seção, as variáveis aparecem como $x_1, x_2, \dots$; na codificação da Seção 3 elas são as letras
+`a`, `b`, `c`, `d`, … (isto é, $x_1 = a$, $x_2 = b$, $x_3 = c$, $x_4 = d$).
+
 ### 2.4 Como determinar a satisfatibilidade
 
 Testar todas as $2^n$ atribuições resolve o problema, mas em tempo exponencial. A estrutura de
@@ -134,67 +137,66 @@ para gerar instâncias com mistura equilibrada de casos satisfatíveis e insatis
 
 ### 3.1 Alfabeto de entrada
 
-$$\Sigma = \{\ (\ ,\ )\ ,\ |\ ,\ +\ ,\ -\ ,\ 0\ ,\ 1\ \}$$
+$$\Sigma = \{\ (\ ,\ )\ ,\ |\ ,\ -\ ,\ a,\ b,\ \dots,\ z\ \}$$
 
-São sete símbolos: parênteses de abertura e fechamento, barra vertical, sinais de mais e de menos,
-e os dígitos binários. O branco $B$ **não** pertence a $\Sigma$.
+São 30 símbolos: parênteses de abertura e fechamento, barra vertical, o sinal de menos e as 26 letras
+minúsculas. O branco $B$ **não** pertence a $\Sigma$.
 
 ### 3.2 Definição da codificação
 
-Cada variável é identificada por um **nome** $u \in \{0, 1\}^+$ (palavra binária não vazia) e é
-denotada $x_u$. Para uma fórmula $\varphi = C_1 \land \dots \land C_m$ com $m \geq 1$ e
-$C_i = (\ell_i \lor \ell'_i)$:
+Cada variável é uma **letra minúscula** de `a` a `z` (portanto, no máximo 26 variáveis distintas). Para
+uma fórmula $\varphi = C_1 \land \dots \land C_m$ com $m \geq 1$ e $C_i = (\ell_i \lor \ell'_i)$:
 
 $$
 \begin{aligned}
-\langle x_u \rangle &= +\,u, \qquad \langle \neg x_u \rangle = -\,u,\\
+\langle x \rangle &= x, \qquad \langle \neg x \rangle = -\,x,\\
 \langle C_i \rangle &= (\ \langle \ell_i \rangle\ |\ \langle \ell'_i \rangle\ ),\\
 \langle \varphi \rangle &= \langle C_1 \rangle \langle C_2 \rangle \cdots \langle C_m \rangle.
 \end{aligned}
 $$
 
-A conjunção entre cláusulas é implícita na concatenação. Para escrever fórmulas com índices
-numéricos $x_1, x_2, \dots$, usa-se como nome a representação binária do índice:
-$x_1 \mapsto$ `1`, $x_2 \mapsto$ `10`, $x_3 \mapsto$ `11`, $x_4 \mapsto$ `100`.
+A conjunção entre cláusulas é implícita na concatenação. A negação é o prefixo `-`; um literal positivo
+é só a letra.
 
-Exemplo: $\varphi_1 = (x_1 \lor x_2) \land (\neg x_1 \lor x_3) \land (\neg x_2 \lor \neg x_3)$ é
-codificada como
+Exemplo: $\varphi_1 = (x_1 \lor x_2) \land (\neg x_1 \lor x_3) \land (\neg x_2 \lor \neg x_3)$, com
+$x_1 = a$, $x_2 = b$ e $x_3 = c$, é codificada como
 
 ```
-(+1|+10)(-1|+11)(-10|-11)
+(a|b)(-a|c)(-b|-c)
 ```
 
 ### 3.3 Convenções adotadas
 
-1. **Identidade de variáveis.** Duas ocorrências referem-se à mesma variável se e somente se seus
-   nomes são **palavras idênticas**. Assim, `01` e `1` são variáveis distintas. A convenção evita
-   que a máquina precise interpretar números (basta comparar palavras) e permite ao gerador de
-   instâncias usar nomes de largura fixa $k$ com zeros à esquerda.
+1. **Identidade de variáveis.** Duas ocorrências referem-se à mesma variável se e somente se têm a
+   mesma letra. A máquina só precisa comparar um símbolo com outro.
 2. **Exatamente dois literais por cláusula.** Cláusulas unitárias são escritas repetindo o literal.
-3. **Literais repetidos e tautologias são permitidos:** `(+1|+1)` e `(+1|-1)` são bem formadas.
+3. **Literais repetidos e tautologias são permitidos:** `(a|a)` e `(a|-a)` são bem formadas.
 4. **Ordem.** Fórmulas que diferem apenas na ordem das cláusulas ou dos literais têm codificações
    diferentes; como a satisfatibilidade não depende dessa ordem, isso não afeta a linguagem.
 5. **Palavra vazia.** A codificação exige $m \geq 1$; portanto, $\varepsilon$ não é codificação de
    nenhuma fórmula e $\varepsilon \notin L_{2SAT}$.
-6. **Sinal explícito.** Todo literal começa com `+` ou `-`. Isso dá a cada ocorrência de literal
-   exatamente uma célula inicial, que a máquina usará para guardar marcas (Seção 7.6).
+6. **Só letras minúsculas.** Uma letra maiúscula, um dígito ou qualquer outro símbolo não pertence a
+   $\Sigma$. Nomes com mais de uma letra (como `ab`) são malformados: cada variável é uma única letra.
+7. **Negação por prefixo.** O literal $\neg x$ ocupa duas células (`-` e a letra) e o literal $x$ ocupa
+   uma. Por isso nenhuma célula de literal serve de "sinal" para todas as ocorrências, e a máquina guarda
+   suas marcas no delimitador que antecede cada literal (Seção 7.7).
 
 ### 3.4 Palavras bem formadas
 
 O conjunto das palavras bem formadas é a linguagem **regular**
 
-$$\mathrm{WF} = \big(\ (\ [+-]\ [01]^+\ |\ [+-]\ [01]^+\ )\ \big)^+ ,$$
+$$\mathrm{WF} = \big(\ (\ -?\ [a\text{–}z]\ |\ -?\ [a\text{–}z]\ )\ \big)^+ ,$$
 
-em que $[+-]$ denota um sinal e $[01]^+$ uma palavra binária não vazia (escrita de expressão
+em que $-?$ denota um sinal de menos opcional e $[a\text{–}z]$ uma letra minúscula (escrita de expressão
 regular; a barra vertical aqui é o símbolo literal de $\Sigma$, não a alternância). A gramática é
-**inequívoca**: os delimitadores `(`, a barra e `)` determinam, de modo único, onde começa e
-termina cada cláusula, cada literal e cada nome. Logo, toda $w \in \mathrm{WF}$ decodifica-se em
-exatamente uma fórmula, e cada fórmula tem exatamente uma codificação.
+**inequívoca**: os delimitadores `(`, a barra e `)` determinam, de modo único, onde começa e termina
+cada cláusula e cada literal. Logo, toda $w \in \mathrm{WF}$ decodifica-se em exatamente uma fórmula, e
+cada fórmula tem exatamente uma codificação.
 
-**Tamanho da palavra.** Uma cláusula com nomes $u$ e $u'$ ocupa $5 + |u| + |u'|$ símbolos. Se todos
-os nomes têm a mesma largura $k$, então
+**Tamanho da palavra.** Cada cláusula tem 5 símbolos fixos (`(`, duas letras, a barra e `)`) mais um `-`
+para cada literal negado. Com $m$ cláusulas e $t$ literais negados ($0 \le t \le 2m$),
 
-$$|\langle \varphi \rangle| = m\,(2k + 5).$$
+$$|\langle \varphi \rangle| = 5m + t, \qquad 5m \le |\langle \varphi \rangle| \le 7m.$$
 
 ### 3.5 Autômato de validação
 
@@ -202,15 +204,15 @@ $\mathrm{WF}$ é reconhecida pelo autômato finito determinístico abaixo, lendo
 para a direita. Na Etapa 3, ele se torna a **fase 1** da Máquina de Turing (a máquina percorre a
 entrada para a direita sem escrever nada e rejeita ao encontrar um erro).
 
-| Estado | Significado | `(` | `+` ou `-` | `0` ou `1` | barra | `)` | fim da palavra |
+| Estado | Significado | `(` | `-` | letra | barra | `)` | fim da palavra |
 |---|---|---|---|---|---|---|---|
 | $v_0$ (inicial) | espera a primeira cláusula | $v_1$ | — | — | — | — | rejeita |
-| $v_1$ | espera o sinal do 1º literal | — | $v_2$ | — | — | — | rejeita |
-| $v_2$ | espera o 1º bit do 1º nome | — | — | $v_3$ | — | — | rejeita |
-| $v_3$ | lendo o 1º nome | — | — | $v_3$ | $v_4$ | — | rejeita |
-| $v_4$ | espera o sinal do 2º literal | — | $v_5$ | — | — | — | rejeita |
-| $v_5$ | espera o 1º bit do 2º nome | — | — | $v_6$ | — | — | rejeita |
-| $v_6$ | lendo o 2º nome | — | — | $v_6$ | — | $v_7$ | rejeita |
+| $v_1$ | espera o 1º literal | — | $v_2$ | $v_3$ | — | — | rejeita |
+| $v_2$ | espera a letra do 1º literal, depois do `-` | — | — | $v_3$ | — | — | rejeita |
+| $v_3$ | 1º literal completo | — | — | — | $v_4$ | — | rejeita |
+| $v_4$ | espera o 2º literal | — | $v_5$ | $v_6$ | — | — | rejeita |
+| $v_5$ | espera a letra do 2º literal, depois do `-` | — | — | $v_6$ | — | — | rejeita |
+| $v_6$ | 2º literal completo | — | — | — | — | $v_7$ | rejeita |
 | $v_7$ (final) | cláusula completa | $v_1$ | — | — | — | — | **aceita** |
 
 "—" significa transição inexistente, o que leva à rejeição. Como $v_0$ não é final, a palavra
@@ -220,23 +222,22 @@ vazia é rejeitada.
 
 | Símbolo | Papel sintático | Uso pela máquina |
 |---|---|---|
-| `(` | abre uma cláusula | início de cláusula; delimita o 1º literal à esquerda |
-| `+` | sinal positivo: o literal é $x_u$ | célula inicial da ocorrência; guardará marcas |
-| `-` | sinal negativo: o literal é $\neg x_u$ | idem |
-| `0`, `1` | bits do nome da variável | comparados bit a bit para identificar a variável |
-| barra | separa os dois literais (é o $\lor$) | permite saltar de um literal para o seu parceiro |
+| `(` | abre uma cláusula | início de cláusula; guarda as marcas do 1º literal |
+| `-` | negação: o literal é $\neg x$ | permite à máquina distinguir `x` de `-x`; nunca é alterado |
+| `a` … `z` | a variável | comparada, uma só célula, com a letra da origem; nunca é alterada |
+| barra | separa os dois literais (é o $\lor$) | guarda as marcas do 2º literal; permite saltar de um literal ao parceiro |
 | `)` | fecha a cláusula | delimita o 2º literal à direita |
 | $B$ (fora de $\Sigma$) | não faz parte da palavra | marca as extremidades da entrada |
 
 ### 3.7 Exemplos de palavras bem formadas
 
 ```
-(+1|+1)                      φ2: cláusula unitária x1                    — satisfatível
-(+1|-1)                      tautologia x1 ∨ ¬x1                         — satisfatível
-(+1|+10)(-1|+11)(-10|-11)    φ1                                          — satisfatível
-(+1|+1)(-1|-1)               φ3: bem formada, mas insatisfatível         — fora de L2SAT
-(+01|+01)(-1|-1)             variáveis "01" e "1" são distintas          — satisfatível
-(+0|-0)                      o nome "0" é válido                         — satisfatível
+(a|a)                      φ2: cláusula unitária a                     — satisfatível
+(a|-a)                     tautologia a ∨ ¬a                           — satisfatível
+(a|b)(-a|c)(-b|-c)         φ1                                          — satisfatível
+(a|a)(-a|-a)               φ3: bem formada, mas insatisfatível         — fora de L2SAT
+(a|a)(-b|-b)               variáveis a e b distintas                   — satisfatível
+(z|-z)                     a última letra, z, também é válida          — satisfatível
 ```
 
 ### 3.8 Exemplos de palavras malformadas
@@ -244,17 +245,18 @@ vazia é rejeitada.
 ```
 (vazia)            ε: a codificação exige ao menos uma cláusula        (termina em v0)
 ()                 cláusula sem literais                               (v1 lê ")")
-(+1|-10            cláusula não fechada                                (termina em v6)
-+1|-10)            falta "(" inicial                                   (v0 lê "+")
-(+1)               apenas um literal                                   (v3 lê ")")
-(+1|-10|+11)       três literais                                       (v6 lê a barra)
-(1|-10)            literal sem sinal                                   (v1 lê "1")
-(+|-1)             nome vazio                                          (v2 lê a barra)
-(--1|+1)           sinal duplicado                                     (v2 lê "-")
-(+1|-10))          ")" excedente                                       (v7 lê ")")
-(+1|-10)(          cláusula iniciada e não concluída                   (termina em v1)
-(+2|-1)            "2" não pertence a Σ
-(+1|-10)&(+1|+1)   "&" não pertence a Σ
+(a|-b              cláusula não fechada                                (termina em v6)
+a|-b)              falta "(" inicial                                   (v0 lê "a")
+(a)                apenas um literal                                   (v3 lê ")")
+(a|-b|c)           três literais                                       (v6 lê a barra)
+(ab|c)             variável com duas letras                            (v3 lê "b")
+(-|a)              negação sem variável                                (v2 lê a barra)
+(--a|b)            negação duplicada                                   (v2 lê "-")
+(a|-b))            ")" excedente                                       (v7 lê ")")
+(a|-b)(            cláusula iniciada e não concluída                   (termina em v1)
+(2|-a)             "2" não pertence a Σ
+(A|b)              a maiúscula "A" não pertence a Σ
+(a|-b)&(a|a)       "&" não pertence a Σ
 ```
 
 ---
@@ -544,38 +546,38 @@ par e $M$ aceita. $\square$
 ### 7.7 Como a informação fica na fita
 
 A máquina não usa nenhuma região auxiliar: todas as informações são marcas sobre a própria entrada.
-O alfabeto da fita é $\Gamma = \Sigma \cup \{B\} \cup \{\text{versões marcadas de símbolos de } \Sigma\}$,
-técnica conhecida como **múltiplas trilhas** (Hopcroft, Motwani & Ullman, 2006, cap. 8): cada
-célula guarda o símbolo original e algumas marcas, e cada combinação é um símbolo distinto de
-$\Gamma$. Para cada ocorrência de literal, a máquina precisa registrar:
+O alfabeto da fita é $\Gamma = \Sigma \cup \{B\} \cup \{\text{versões marcadas dos delimitadores}\} \cup \{\texttt{\#P}, \texttt{\#Q}\}$,
+técnica conhecida como **múltiplas trilhas** (Hopcroft, Motwani & Ullman, 2006, cap. 8): cada célula
+guarda o símbolo original e algumas marcas, e cada combinação é um símbolo distinto de $\Gamma$. Para
+cada ocorrência de literal, a máquina precisa registrar:
 
 | Informação | Valores | Duração |
 |---|---|---|
 | situação do teste da ocorrência | não testada / testada e não condenada / condenada | permanente |
 | propagação | neutra / disparada / disparada e expandida | apagada ao fim de cada partida |
-| papel na comparação de nomes | neutra / origem / candidata | apagada ao fim de cada comparação |
-| bits do nome | bit ainda não comparado / bit já comparado | apagada ao fim de cada comparação |
 
-A distribuição exata dessas marcas entre as células (sinal, delimitadores e bits) e o conjunto $Q$
-de estados são definidos na Etapa 3.
+Um literal positivo é só uma letra, e um negado é `-` seguido da letra; portanto, não há uma célula
+de "sinal" em todas as ocorrências. As duas marcas ficam no **delimitador que antecede o literal** (`(`
+antes do primeiro, `|` antes do segundo), que existe exatamente uma vez por ocorrência. As letras, o
+`-` e o `)` nunca mudam. O conjunto $Q$ de estados e a lista completa de símbolos de $\Gamma$ são
+definidos na Etapa 3.
 
 ### 7.8 Sub-rotina central: disparar todas as ocorrências de um literal
 
 A operação "disparar todas as ocorrências de $\neg\,\mathrm{lit}(s)$", a partir de uma ocorrência
-de origem $s$, é usada nas fases 2 e 3. Ela exige reconhecer quais ocorrências têm o mesmo nome que
-$s$ e sinal oposto. Em vez de comparar a origem com uma candidata de cada vez, a máquina compara
-**todas as candidatas em paralelo**:
+de origem $s$, é usada nas fases 2 e 3. Ela exige reconhecer quais ocorrências têm a mesma letra que
+$s$ e sinal oposto. Como cada variável é uma única letra, essa comparação cabe no controle finito:
 
-1. marca $s$ como origem e todas as ocorrências de sinal oposto como candidatas;
-2. lê o próximo bit ainda não comparado do nome de $s$, guarda-o no estado e varre a fita: em cada
-   candidata, compara o primeiro bit ainda não comparado; se for igual, marca-o; se for diferente
-   ou se o nome da candidata acabou, a candidata é descartada;
-3. quando o nome de $s$ acaba, descarta as candidatas cujo nome ainda tem bits; as restantes têm
-   nome idêntico ao de $s$ e são disparadas;
-4. apaga as marcas temporárias.
+1. lê o literal de origem (se tem `-` e qual é a letra) e guarda essas duas informações no estado, o que
+   dá $2 \times 26 = 52$ possibilidades;
+2. volta ao marcador do início da fita;
+3. varre a fita uma só vez; em cada delimitador, olha o literal que vem depois dele: se for o
+   complemento (mesma letra, sinal oposto), marca o delimitador como disparado;
+4. volta ao marcador. O próprio marcador (`#P` ou `#Q`) diz se o retorno é à fase 2 ou à fase 3.
 
-A memória usada é só o estado finito (o bit lido e o sinal da origem) e as marcas na fita. O custo é
-de cerca de $|u_s| + 2$ varreduras da fita, em que $|u_s|$ é o comprimento do nome da origem.
+A memória usada é só o estado finito (o sinal e a letra da origem) e as marcas na fita. O custo é de
+cerca de $3N$ passos por chamada (levar a origem ao marcador, varrer e voltar), mais alguns passos por
+ocorrência disparada.
 
 ### 7.9 Uma fita ou várias
 
@@ -590,20 +592,21 @@ medido é o da própria máquina definida.
 
 ### 7.10 Custo esperado (estimativa preliminar)
 
-Seja $N = |w|$. Cada disparo com origem $s$ custa $O((|u_s| + 2)\,N)$ passos. Numa partida, cada
-ocorrência é expandida no máximo uma vez e, como $p$ é uma bijeção entre ocorrências, as origens
-dos disparos são ocorrências distintas; a soma de seus custos é $O\big((\sum_s |u_s| + 4m)\,N\big) = O(N^2)$.
-As buscas pela próxima ocorrência disparada somam $O(m\,N)$. Com $2m = O(N)$ partidas, o total é
+Seja $N = |w|$, com $5m \le N \le 7m$. Cada disparo custa $O(N)$ passos (levar a origem ao marcador,
+varrer a fita e voltar). Numa partida, cada ocorrência é expandida no máximo uma vez, logo há no máximo
+$2m$ disparos, além das buscas pela próxima ocorrência disparada, que custam $O(N)$ cada. Cada partida
+custa, então, $O(m\,N)$, e com $2m = O(N)$ partidas o total é
 
-$$T(N) = O(m\,N^2) = O(N^3).$$
+$$T(N) = O(m^2 N) = O(N^3).$$
 
-Por outro lado, toda partida realiza ao menos um disparo. Quando os nomes têm largura fixa $k$
-(como nas instâncias geradas, em que $m\,k \approx N/2$), isso já soma $\Omega(m\,k\,N) = \Omega(N^2)$
-passos. A previsão teórica é, portanto, de crescimento **entre quadrático e cúbico**, conforme o
-tamanho dos conjuntos alcançados em cada partida. O algoritmo de Aspvall, Plass e Tarjan, numa
-máquina RAM, é $O(N)$. A diferença entre os dois limites é o custo do modelo de fita única. A
-análise empírica (Etapa 6) medirá o crescimento real, sem assumir de antemão nenhum desses
-expoentes. Os limites acima serão revistos na Etapa 3 com a máquina concreta.
+Por outro lado, toda partida realiza ao menos um disparo, que custa $\Omega(N)$; com $2m$ partidas,
+$T(N) = \Omega(m\,N) = \Omega(N^2)$. A previsão teórica é, portanto, de crescimento **entre quadrático
+e cúbico**, conforme o tamanho dos conjuntos alcançados em cada partida. O limite superior é atingido
+por fórmulas em que cada partida alcança $\Theta(m)$ ocorrências, por exemplo um anel de implicações
+com cláusulas repetidas. O algoritmo de Aspvall, Plass e Tarjan, numa máquina RAM, é $O(N)$. A diferença
+entre os dois limites é o custo do modelo de fita única. A análise empírica (Etapa 6) medirá o
+crescimento real, sem assumir de antemão nenhum desses expoentes. Os limites acima são revistos na
+Etapa 3 com a máquina concreta.
 
 ---
 

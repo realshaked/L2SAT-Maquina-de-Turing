@@ -26,7 +26,7 @@ nas transições.
 
 | Exigência | Implementação |
 |---|---|
-| `delta: Dict[...]` como atributo de classe | `delta = definicao.DELTA`, a δ da Etapa 3 (734 transições). A anotação foi corrigida para `Dict[Tuple[str, str], Tuple[str, str, str]]`, porque a forma do template lança `TypeError` |
+| `delta: Dict[...]` como atributo de classe | `delta = definicao.DELTA`, a δ da Etapa 3 (9.199 transições). A anotação foi corrigida para `Dict[Tuple[str, str], Tuple[str, str, str]]`, porque a forma do template lança `TypeError` |
 | `__init__(self, tape)` | coloca a palavra na fita e a cabeça no primeiro símbolo, em `q0` |
 | `step(self)` → `keep_running` | aplica **uma** transição e retorna se a máquina continua executando |
 | `execute(self, step_limit=300000)` → `(accept, steps, final_tape)` | executa até parar ou até o limite de passos |
@@ -37,8 +37,8 @@ nas transições.
 A fita é infinita nos dois sentidos, mas só a parte visitada é guardada numa lista Python:
 
 ```
-posição na fita:   -1   0   1   2   3   4   5   6   7   8
-lista _fita:      [#P,  (,  +,  1,  |,  -,  1,  0,  ),  _ , …]
+posição na fita:   -1   0   1   2   3   4   5   6
+lista _fita:      [#P,  (,  a,  |,  -,  b,  ),  _ , …]
                         ↑ _origem (índice da lista que corresponde à posição 0)
 ```
 
@@ -109,8 +109,8 @@ experimentos.
 | `resumo_execucao(r)`, `exibir_fita(fita)`, `mt.configuracao()` | `maquina_turing` | exibem a execução, a fita e a configuração com a célula da cabeça entre colchetes |
 | `codificar(φ)`, `formula_de_inteiros([[1, -2], …])` | `codificacao` | constroem $\langle\varphi\rangle$ |
 | `decodificar(w)`, `validar_entrada(w)`, `eh_bem_formada(w)` | `codificacao` | validador independente, com o motivo do erro |
-| `formula_para_texto(φ)`, `avaliar(φ, α)`, `tamanho_palavra(m, k)` | `codificacao` | exibição e consultas |
-| `gerar_instancia(família, n, m, semente)`, `gerar_lote(…)` | `gerador_instancias` | geração reprodutível de instâncias |
+| `formula_para_texto(φ)`, `avaliar(φ, α)`, `tamanho_palavra(m, t)` | `codificacao` | exibição e consultas |
+| `gerar_instancia(família, n, m, semente, negativos)`, `gerar_lote(…)` | `gerador_instancias` | geração reprodutível de instâncias |
 
 O validador de `codificacao.py` **não** participa da decisão: ele serve para explicar, nos testes,
 por que uma entrada deve ser rejeitada. Quem decide é a MT.
@@ -129,12 +129,14 @@ Nas famílias construídas, a estrutura é escondida sem alterar a satisfatibili
 renomeadas, a polaridade de cada uma é invertida com probabilidade 1/2, e a ordem das cláusulas e
 dos literais é embaralhada.
 
-**Tamanho controlado.** Os nomes têm largura fixa $k = \max(1, \lceil \log_2 n \rceil)$, com zeros à
-esquerda, de modo que $|w| = m(2k + 5)$. Todas as instâncias de um mesmo par $(n, m)$ têm
-exatamente o mesmo tamanho de palavra.
+**Tamanho controlado.** As variáveis são as letras `a` … `z` ($n \le 26$) e cada literal negado custa um
+`-` a mais, de modo que $|w| = 5m + t$, com $t$ o número de literais negados. Com o parâmetro
+`negativos`, o gerador repete a geração (com a mesma sequência pseudoaleatória) até a fórmula ter
+exatamente $t$ literais negados; nos experimentos, $t = m$, e então $|w| = 6m$. Todas as instâncias de um
+mesmo $(n, m)$ têm exatamente o mesmo tamanho de palavra.
 
 **Reprodutibilidade.** Cada instância usa o seu próprio `random.Random(semente)`. A mesma
-`(família, n, m, semente)` gera sempre a mesma palavra.
+`(família, n, m, semente, negativos)` gera sempre a mesma palavra.
 
 ---
 
@@ -143,8 +145,8 @@ exatamente o mesmo tamanho de palavra.
 Na linha de comando, a partir da raiz do projeto:
 
 ```
-python src/maquina_turing.py "(+1|-10)(+10|+1)"
-python src/maquina_turing.py "(+1|+1)(-1|-1)" --historico 10
+python src/maquina_turing.py "(a|-b)(b|c)"
+python src/maquina_turing.py "(a|a)(-a|-a)" --historico 10
 python src/maquina_turing.py "" --limite 1000
 ```
 
@@ -155,7 +157,7 @@ import sys; sys.path.insert(0, "src")
 from maquina_turing import TuringMachine, executar_palavra, resumo_execucao
 from codificacao import formula_de_inteiros, codificar
 
-w = codificar(formula_de_inteiros([[1, -2], [2, 1]]))   # (x1 ∨ ¬x2) ∧ (x2 ∨ x1)
+w = codificar(formula_de_inteiros([[1, -2], [2, 1]]))   # (a ∨ ¬b) ∧ (b ∨ a)
 mt = TuringMachine(w)
 accept, steps, final_tape = mt.execute()
 print(accept, steps, mt.status)
@@ -173,7 +175,7 @@ da Etapa 5.
 | Verificação | Resultado |
 |---|---|
 | Palavras de exemplo: satisfatível, insatisfatível, malformada, símbolo fora de Σ, ε | interpretações corretas |
-| Execução interrompida por limite (100 passos) e retomada | `INTERROMPIDA` e depois `REJEITA`, com 2.681 passos, o mesmo número da execução direta |
+| Execução interrompida por limite (100 passos) e retomada | `INTERROMPIDA` e depois `REJEITA`, com 1.210 passos, o mesmo número da execução direta |
 | `step()` passo a passo × `execute()` rápido, em 300 entradas | resultado, passos, fita final, estado e cabeça idênticos |
-| 750 instâncias geradas (150 por família): rótulo de construção × força bruta × MT | todos coincidem; reprodutíveis; tamanho igual a $m(2k+5)$ |
-| Velocidade da simulação (nesta máquina) | cerca de 8,5 milhões de passos por segundo; o Colab pode ser mais lento |
+| 750 instâncias geradas (150 por família): rótulo de construção × força bruta × MT | todos coincidem; reprodutíveis; tamanho igual a $5m + t$ |
+| Velocidade da simulação (nesta máquina) | cerca de 8.2 milhões de passos por segundo; o Colab pode ser mais lento |

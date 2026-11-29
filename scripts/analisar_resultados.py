@@ -52,10 +52,10 @@ def modelo_md(fit, mec, faixa) -> str:
     linhas = [
         "| Coeficiente | Significado | Valor ajustado |",
         "|---|---|---|",
-        f"| α | varreduras por bit do nome, por chamada da sub-rotina | {dec(fit['alfa'])} |",
-        f"| β | varreduras fixas por chamada (marcar candidatas, conferir, aplicar, buscar a próxima disparada) "
-        f"| {dec(fit['beta'])} |",
-        f"| γ | varreduras de encerramento de cada partida | {dec(fit['gama'])} |",
+        f"| α | varreduras de cada partida (buscar o delimitador, sub-rotina, encerrar e limpar as marcas) "
+        f"| {dec(fit['alfa'])} |",
+        f"| β | varreduras de cada expansão (buscar a próxima disparada e rodar a sub-rotina) | {dec(fit['beta'])} |",
+        f"| γ | varreduras de cada conferência da fase 3 | {dec(fit['gama'])} |",
         "",
         f"**R² = {dec(fit['r2'], 6)}**; erro relativo mediano **{dec(100 * fit['erro_relativo_mediano'])}%**; "
         f"maior erro relativo {dec(100 * fit['erro_relativo_max'])}% (sobre {mil(len(fit['previsto']))} instâncias).",
@@ -94,10 +94,10 @@ def destaques_md(inst, resumo) -> str:
         if len(sat) and len(unsat):
             texto += f"; média das insatisfatíveis / média das satisfatíveis = **{dec(unsat.mean() / sat.mean(), 1)}×**"
         linhas.append(texto + ".")
-    pior = resumo[(resumo["serie"] == "pior_caso") & (resumo["k"] == resumo["k"].max())]
-    b_k_fixo = np.polyfit(np.log(pior["tamanho"]), np.log(pior["passos_media"]), 1)[0]
-    linhas.append(f"- Série pior_caso, só os tamanhos com k = {int(pior['k'].iloc[0])} fixo (m = {int(pior['m'].min())} "
-                  f"a {int(pior['m'].max())}): expoente = **{dec(b_k_fixo)}**.")
+    pior = resumo[(resumo["serie"] == "pior_caso") & (resumo["m"] >= 17)]
+    b_fim = np.polyfit(np.log(pior["tamanho"]), np.log(pior["passos_media"]), 1)[0]
+    linhas.append(f"- Série pior_caso, só os 15 maiores tamanhos (m = {int(pior['m'].min())} "
+                  f"a {int(pior['m'].max())}): expoente = **{dec(b_fim)}**.")
     ns = 1e9 * inst["tempo_mediana_s"] / inst["passos"]
     corr = np.corrcoef(np.log(inst["passos"]), np.log(inst["tempo_mediana_s"]))[0, 1]
     b = np.polyfit(np.log(inst["passos"]), np.log(inst["tempo_mediana_s"]), 1)[0]

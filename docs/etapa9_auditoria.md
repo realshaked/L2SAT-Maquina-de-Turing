@@ -10,26 +10,26 @@ Legenda: ✓ atendido · ⏳ depende de uma ação dos integrantes (Seção 4).
 
 | Requisito do professor | Onde foi atendido | Status |
 |---|---|---|
-| Codificação ⟨O⟩ do objeto (a fórmula) | nb 2.1; docs/etapa2 §3 | ✓ |
+| Codificação ⟨O⟩ do objeto (a fórmula), só com literais a–z (permitido pelo professor) e negação `-` | nb 2.1; docs/etapa2 §3 | ✓ |
 | Problema como linguagem L | nb 2.2; docs/etapa2 §4 | ✓ |
 | Estratégia de solução | nb 2.3 (comparação de estratégias, teorema, estratégia da MT); demonstrações em docs/etapa2 §6–7 | ✓ |
 | Definição de alto nível da MT | nb 2.4; docs/etapa3 §1 | ✓ |
 | 7-upla (Q, Σ, Γ, δ, q0, B, F) | nb 2.5; `src/delta_l2sat.py` | ✓ |
 | Descrição dos estados e de seu propósito | nb 2.5, tabela de estados gerada do código | ✓ |
 | Alfabetos de entrada Σ e da fita Γ | nb 2.1 e 2.5 (tabela de Γ) | ✓ |
-| Descrição da função de transição δ | nb 2.5 (128 regras); `docs/delta_l2sat_completa.csv` (734 transições) | ✓ |
+| Descrição da função de transição δ | nb 2.5 (76 regras); `docs/delta_l2sat_completa.csv` (9.199 transições) | ✓ |
 | Diagrama de estados (opcional) | nb 2.7 | ✓ |
 | Template `TuringMachine` (`delta`, `__init__`, `step`, `execute`) | nb 3.1; `src/maquina_turing.py` | ✓ |
 | Fita infinita com lista expansível | nb 3.1; testes de expansão da fita | ✓ |
 | Contador de passos (cada transição conta 1) | nb 3.1; teste específico | ✓ |
 | Detecção de laços (limite configurável) | nb 3.1 e 3.3; teste com máquina que nunca para | ✓ |
 | Função para gerar instâncias automáticas | nb 3.2; `src/gerador_instancias.py` | ✓ |
-| Testes: instâncias pequenas, malformadas, casos óbvios | nb 4.1–4.3 (33 testes; casos A, R e I com justificativa) | ✓ |
+| Testes: instâncias pequenas, malformadas, casos óbvios | nb 4.1–4.3 (39 testes; casos A, R e I com justificativa) | ✓ |
 | Gerador de instâncias de tamanho n | nb 5.2 (tabela dos 30 tamanhos) | ✓ |
 | ≥ 20 instâncias de ≥ 30 tamanhos de palavra | 20 × 30 em cada uma das 3 séries | ✓ |
 | 10 execuções por tamanho | 10 por instância (200 por tamanho); determinismo conferido | ✓ |
 | Gráfico passos × tamanho com barras de erro | nb 5.4 (Gráfico 1) | ✓ |
-| Identificar o padrão | nb 5.5 e 6: polinomial, entre N^2,25 e N^2,67 | ✓ |
+| Identificar o padrão | nb 5.5 e 6: polinomial, entre N^2,27 e N^2,79 | ✓ |
 | Tabela comparativa teórica × empírica | nb 5.8; docs/etapa6 §5 | ✓ |
 | Notebook: seções 1 a 7 (e 8. Referências) | conferido automaticamente | ✓ |
 | Markdown antes de cada seção de código | conferido: as 29 células de código têm Markdown antes | ✓ |
@@ -59,8 +59,8 @@ Legenda: ✓ atendido · ⏳ depende de uma ação dos integrantes (Seção 4).
 
 | Verificação | Resultado |
 |---|---|
-| Testes (`python -m unittest discover -s tests`) | 33 testes passando |
-| Estrutura da 7-upla | OK: 51 estados, 32 símbolos, 734 transições |
+| Testes (`python -m unittest discover -s tests`) | 39 testes passando |
+| Estrutura da 7-upla | OK: 313 estados, 49 símbolos, 9.199 transições |
 | Tabelas da definição formal × código | idênticas (um teste falha se divergirem) |
 | Notebook gerado e executado do início ao fim | 68 células (29 de código), sem erros; módulos idênticos a `src/` e `tests/` |
 | Dados pessoais (caminhos com nome de usuário) | nenhuma ocorrência |
@@ -75,3 +75,5 @@ Legenda: ✓ atendido · ⏳ depende de uma ação dos integrantes (Seção 4).
 4. Conferir na ficha catalográfica o ano da tradução brasileira de Hopcroft, Motwani e Ullman (citado
    como 2002; uma das fontes consultadas indica 2003).
 5. Verificar as regras da disciplina sobre o uso de assistentes de IA.
+6. Confirmar com o professor que a negação escrita com o prefixo `-` é aceita: ele permitiu usar só
+   literais a–z, mas a forma de escrever a negação não foi definida.

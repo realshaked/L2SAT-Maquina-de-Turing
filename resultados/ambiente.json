@@ -1,12 +1,12 @@
 {
-  "data": "2026-11-26T21:09:36",
-  "python": "3.14.4",
-  "plataforma": "Windows-11-10.0.26300-SP0",
-  "processador": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel",
-  "numpy": "2.5.0",
-  "pandas": "3.0.3",
-  "matplotlib": "3.11.0",
-  "duracao_total_s": 6104.7,
+  "data": "2026-11-29T11:58:51",
+  "python": "3.12.0",
+  "plataforma": "Windows-10-10.0.19045-SP0",
+  "processador": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+  "numpy": "1.26.2",
+  "pandas": "2.3.3",
+  "matplotlib": "3.8.2",
+  "duracao_total_s": 814.4,
   "series": [
     {
       "nome": "principal",
@@ -23,7 +23,7 @@
     },
     {
       "nome": "aleatoria",
-      "descricao": "2-SAT aleatório uniforme com m/n = 1 (região de transição de fase)",
+      "descricao": "2-SAT aleatório uniforme com m/n = 1 (região de transição de fase) até 26 variáveis",
       "familias": [
         "aleatoria"
       ],

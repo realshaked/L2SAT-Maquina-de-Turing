@@ -81,8 +81,9 @@ O `%pip` instala no ambiente do próprio notebook. A instalação vale só para 
 3. Acompanhe pelo ícone ao lado de cada célula: um círculo girando significa que ela está em
    execução; um número entre colchetes, que ela terminou.
 
-**Tempo esperado:** de 1 a 3 minutos, com o padrão `MODO = "carregar"`. As partes mais demoradas são
-os testes (seção 4.1) e a comparação com a referência (4.3).
+**Tempo esperado:** de 15 a 30 minutos, com o padrão `MODO = "completo"`, que repete o experimento
+inteiro (cerca de 14 minutos num computador comum). Com `MODO = "carregar"` ou `"rapido"` leva de 1 a 3
+minutos. As outras partes mais demoradas são os testes (seção 4.1) e a comparação com a referência (4.3).
 
 O notebook não precisa de GPU. O ambiente padrão (CPU) é suficiente.
 
@@ -93,44 +94,44 @@ O notebook não precisa de GPU. O ambiente padrão (CPU) é suficiente.
 Na seção **4.1 Execução dos testes**, a saída da célula de testes deve terminar com:
 
 ```
-Ran 33 tests in ...s
+Ran 39 tests in ...s
 
-OK (skipped=2)
+OK (skipped=3)
 RESULTADO: todos os testes passaram ✓
 ```
 
 - Cada teste aparece como um ponto (`.`); os pulados, como `s`.
-- `skipped=2` é esperado no Colab: dois testes comparam a máquina com arquivos da pasta `docs/` do
-  repositório, que não existe no Colab. No computador, com o repositório completo, os 33 testes rodam
-  e não há nenhum pulado.
+- `skipped=3` é esperado no Colab: dois testes comparam a máquina com arquivos da pasta `docs/` do
+  repositório, que não existe no Colab, e um usa o módulo `experimentos.py`, que só é gravado na
+  seção 5. No computador, com o repositório completo, os 39 testes rodam e não há nenhum pulado.
 - Se algum teste falhar, aparece `FAILED` e o detalhe do erro. Nesse caso, rode **Executar tudo**
   de novo: os testes dependem das células anteriores.
 
-Na seção **4.2**, a tabela de casos deve mostrar `30 de 30 casos com o resultado esperado`.
+Na seção **4.2**, a tabela de casos deve mostrar `31 de 31 casos com o resultado esperado`.
 
 ---
 
 ## 8. Executar os experimentos
 
-Na seção **5.3 Dados do experimento**, a célula com `MODO = "carregar"` define de onde vêm os dados:
+Na seção **5.3 Dados do experimento**, a célula com `MODO = "completo"` define de onde vêm os dados:
 
 | Valor de `MODO` | O que acontece | Tempo |
 |---|---|---|
+| `"completo"` (padrão) | roda o experimento inteiro (18.000 execuções); passos e expoentes saem iguais aos do experimento original, só os tempos em segundos mudam | cerca de 14 minutos ou mais |
 | `"carregar"` | baixa do GitHub o CSV do experimento completo (18.000 execuções) e analisa | segundos |
 | `"rapido"` | roda uma versão reduzida: 30 tamanhos, 4 instâncias, 1 execução | poucos minutos |
-| `"completo"` | roda o experimento inteiro | 2 horas ou mais |
 
-Para mudar, edite a célula (por exemplo, `MODO = "rapido"`) e execute-a junto com as seguintes: com a
+Para mudar, edite a célula (por exemplo, `MODO = "carregar"`) e execute-a junto com as seguintes: com a
 célula selecionada, use no menu **Ambiente de execução** a opção que executa a célula atual e as
 seguintes (*Run after*, em inglês).
 
 Sobre o modo `"completo"`: sessões gratuitas do Colab podem ser desconectadas após um período de
 inatividade ou depois de algumas horas, e a desconexão apaga os resultados da sessão. Mantenha a aba
-aberta e, ao terminar, baixe o CSV gerado (Seção 9). Os resultados oficiais do trabalho já estão no
-repositório; não é preciso repetir o experimento.
+aberta e, ao terminar, baixe o CSV gerado (Seção 9). Para não esperar, use `MODO = "carregar"`, que
+baixa os resultados do repositório (eles precisam estar publicados lá com a versão atual do trabalho).
 
-Se o download do CSV falhar (por exemplo, sem internet ou com o repositório privado), o notebook
-avisa e roda automaticamente a versão `"rapido"`.
+No modo `"carregar"`, se o download do CSV falhar (por exemplo, sem internet ou com o repositório
+privado), o notebook avisa e roda automaticamente a versão `"rapido"`.
 
 ---
 

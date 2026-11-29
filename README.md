@@ -23,28 +23,31 @@ testes; e medir o número de transições em função do tamanho da entrada, com
 
 ## Resultados
 
-- **A máquina:** 51 estados, 32 símbolos de fita e 734 transições. Ela decide o critério de Aspvall,
-  Plass e Tarjan (1979), $x \rightsquigarrow \neg x$ e $\neg x \rightsquigarrow x$, marcando ocorrências
-  de literais na própria fórmula escrita na fita.
-- **Correção:** 33 testes automatizados; 100% de concordância com algoritmos convencionais.
-- **Experimento:** 18.000 execuções (3 séries × 30 tamanhos × 20 instâncias × 10 execuções). O
-  crescimento é polinomial, entre quadrático e cúbico: $N^{2,25}$ (aleatória), $N^{2,49}$ (principal),
-  $N^{2,67}$ (pior caso). O modelo de custo teórico explica os passos com $R^2 = 0{,}99999$.
+- **A entrada:** fórmulas 2-FNC com variáveis a–z e a negação escrita com `-`, por exemplo
+  `(a|-b)(b|c)` para $(a \lor \neg b) \land (b \lor c)$.
+- **A máquina:** 313 estados, 49 símbolos de fita e 9.199 transições. Ela decide o
+  critério de Aspvall, Plass e Tarjan (1979), $x \rightsquigarrow \neg x$ e $\neg x \rightsquigarrow x$,
+  marcando ocorrências de literais na própria fórmula escrita na fita.
+- **Correção:** 39 testes automatizados; 100% de concordância com algoritmos convencionais.
+- **Experimento:** 18.000 execuções (3 séries × 30 tamanhos × 20 instâncias × 10 execuções), com
+  palavras de 12 a 186 símbolos. O crescimento é polinomial, entre quadrático e cúbico:
+  $N^{2,27}$ (aleatória), $N^{2,61}$ (principal), $N^{2,79}$ (pior caso).
+  O modelo de custo teórico explica os passos com $R^2 = 0{,}99992$.
 
 ![Passos × tamanho](resultados/graficos/grafico1_passos_vs_tamanho.png)
 
 ## Como executar
 
-**No Google Colab:** clique no selo acima e use *Ambiente de execução → Executar tudo* (2 a 4 minutos).
+**No Google Colab:** clique no selo acima e use *Ambiente de execução → Executar tudo* (menos de 5 minutos).
 Passo a passo em [`docs/tutorial_colab.md`](docs/tutorial_colab.md).
 
 **No computador** (Python 3 e `pip install -r requirements.txt`):
 
 ```bash
-python -m unittest discover -s tests -v              # 33 testes
-python src/maquina_turing.py "(+1|-10)(+10|+1)"      # executa a MT sobre uma palavra
+python -m unittest discover -s tests -v              # 39 testes
+python src/maquina_turing.py "(a|-b)(b|c)"           # executa a MT sobre uma palavra
 python scripts/analisar_resultados.py --doc          # gráficos e tabelas a partir do CSV
-python scripts/executar_experimentos.py              # repete o experimento (cerca de 1h40)
+python scripts/executar_experimentos.py              # repete o experimento (cerca de 14 min)
 python scripts/gerar_notebook.py                     # regenera o notebook a partir de src/
 python scripts/executar_notebook.py                  # executa o notebook e grava as saídas
 ```
@@ -59,7 +62,7 @@ Python 3 (o simulador usa só a biblioteca padrão), NumPy, pandas, Matplotlib, 
 notebook/    L2SAT_Maquina_de_Turing.ipynb — o trabalho completo e executável (para apresentar)
 src/         delta_l2sat.py (a 7-upla), maquina_turing.py (classe TuringMachine), codificacao.py,
              gerador_instancias.py, algoritmo_referencia.py (conferência), experimentos.py
-tests/       test_maquina_turing.py — 33 testes
+tests/       test_maquina_turing.py — 39 testes
 resultados/  dados_experimentais.csv (18.000 execuções), resumos, ajustes e graficos/
 docs/        textos completos de cada etapa (demonstrações, definição formal, testes, análise),
              auditoria dos requisitos e tutoriais de GitHub e Colab

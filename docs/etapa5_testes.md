@@ -36,26 +36,26 @@ referência serve apenas para dizer qual deveria ser a resposta.
 Comando: `python -m unittest discover -s tests -v`
 
 <!-- GERADO:suite -->
-**33 testes executados em 15.4 s — todos passaram (OK).** Falhas: 0; erros: 0. Python 3.14.4.
+**39 testes executados em 7.1 s — todos passaram (OK).** Falhas: 0; erros: 0. Python 3.12.0.
 
 | Grupo de testes | Quantidade |
 |---|---|
 | `TestCasos` | 5 |
 | `TestCodificacao` | 3 |
 | `TestDefinicaoFormal` | 7 |
-| `TestGerador` | 3 |
-| `TestReferencia` | 4 |
-| `TestSimulador` | 11 |
+| `TestGerador` | 4 |
+| `TestReferencia` | 5 |
+| `TestSimulador` | 15 |
 <!-- /GERADO:suite -->
 
 | Grupo | O que verifica |
 |---|---|
 | `TestCasos` | a tabela da Seção 3 (aceitação, rejeição, inválidas), a coerência da tabela com as referências e a interpretação do resultado |
-| `TestDefinicaoFormal` | propriedades da 7-upla (Σ ⊂ Γ, B ∉ Σ, F, 51 estados, fase 1 total, estados de parada sem transições); o CSV e o documento da Etapa 3 coincidem com a δ executada |
-| `TestSimulador` | assinatura do template; 1 passo por transição; equivalência `step` × `execute`; fase 1 com exatamente $2|w| + 2$ passos; expansão da fita à esquerda e à direita; limite de passos (laço infinito detectado); retomada após interrupção; determinismo; histórico |
-| `TestCodificacao` | codificar/decodificar; erros de construção; validador independente igual à expressão regular |
-| `TestGerador` | reprodutibilidade; tamanho exato $m(2k+5)$; rótulos de construção conferidos por força bruta |
-| `TestReferencia` | SCC × força bruta em 2.000 fórmulas; MT × referências em instâncias pequenas e maiores; MT × referência em palavras aleatórias sobre Σ |
+| `TestDefinicaoFormal` | propriedades da 7-upla (Σ ⊂ Γ, B ∉ Σ, F, 313 estados, fase 1 total, estados de parada sem transições); o CSV e o documento da Etapa 3 coincidem com a δ executada |
+| `TestSimulador` | assinatura do template; 1 passo por transição; equivalência `step` × `execute`; fase 1 com exatamente $2|w| + 2$ passos; expansão da fita à esquerda e à direita; limite de passos (laço infinito detectado); retomada após interrupção; determinismo; histórico; as 26 letras; fita final da aceitação sem marcas; limite dos experimentos como cota válida; pior caso cúbico (anel repetido) |
+| `TestCodificacao` | codificar/decodificar; erros de construção (inclusive mais de 26 variáveis); validador independente igual à expressão regular |
+| `TestGerador` | reprodutibilidade; tamanho exato $5m + t$ com o parâmetro `negativos`; rótulos de construção conferidos por força bruta; parâmetros inválidos (mais de 26 variáveis) |
+| `TestReferencia` | SCC × força bruta em 2.000 fórmulas; MT × força bruta em **todas** as 5.700 fórmulas de até 3 cláusulas sobre 2 variáveis e de até 2 cláusulas sobre 3 variáveis (teste exaustivo); MT × referências em instâncias pequenas e maiores; MT × referência em palavras aleatórias sobre Σ |
 
 ---
 
@@ -69,36 +69,37 @@ bruta. Para os inválidos, confirma que o validador independente os considera ma
 <!-- GERADO:casos -->
 | ID | Entrada | Esperado | Obtido (situação, passos) | OK | Justificativa |
 |---|---|---|---|---|---|
-| A1 | `(+1\|+1)` | ACEITA | ACEITA (ACEITA, 230 passos) | ✓ | Fórmula simples: cláusula unitária x1, satisfeita por x1 = 1. |
-| A2 | `(+1\|+10)(-1\|+11)(-10\|-11)` | ACEITA | ACEITA (ACEITA, 6412 passos) | ✓ | Várias cláusulas: x1 = 1, x2 = 0, x3 = 1 satisfaz todas. |
-| A3 | `(+1\|+10)(+1\|-10)(-10\|+11)(+11\|+1)` | ACEITA | ACEITA (ACEITA, 4698 passos) | ✓ | Variáveis repetidas (x1 em três cláusulas): x1 = 1 e x2 = 0 satisfazem. |
-| A4 | `(+1\|-10)(-1\|+10)` | ACEITA | ACEITA (ACEITA, 2161 passos) | ✓ | Literais positivos e negativos: x1 ↔ x2; basta x1 = x2. |
-| A5 | `(-1\|-10)(-10\|-11)(-11\|-1)` | ACEITA | ACEITA (ACEITA, 2116 passos) | ✓ | Todas as variáveis falsas satisfazem as três cláusulas. |
-| A6 | `(+1\|-1)` | ACEITA | ACEITA (ACEITA, 360 passos) | ✓ | Tautologia: verdadeira para qualquer valor de x1. |
-| A7 | `(-1\|+10)(-10\|+11)(-11\|+100)(-100\|+1)` | ACEITA | ACEITA (ACEITA, 15765 passos) | ✓ | Cadeia longa sem contradição: todas verdadeiras (ou todas falsas) satisfazem. |
-| A8 | `(+01\|+01)(-1\|-1)` | ACEITA | ACEITA (ACEITA, 959 passos) | ✓ | Nomes '01' e '1' são variáveis distintas (convenção da Etapa 2). |
-| A9 | `(+0\|-0)` | ACEITA | ACEITA (ACEITA, 360 passos) | ✓ | O nome '0' é válido. |
-| R1 | `(+1\|+1)(-1\|-1)` | REJEITA | REJEITA (REJEITA, 2681 passos) | ✓ | Insatisfatível: exige x1 = 1 e x1 = 0. |
-| R2 | `(+1\|+10)(+1\|-10)(-1\|+10)(-1\|-10)` | REJEITA | REJEITA (REJEITA, 21782 passos) | ✓ | Contradição envolvendo variáveis: cada atribuição de (x1, x2) falsifica uma cláusula. |
-| R3 | `(+1\|+10)(-1\|+11)(-10\|+11)(-11\|+100)(-100\|-11)` | REJEITA | REJEITA (REJEITA, 50906 passos) | ✓ | Implicações contraditórias: x3 → x4 → ¬x3 e ¬x3 → ¬x1 → x2 → x3. |
-| R4 | `(-1\|+10)(-10\|+11)(-11\|-1)(+1\|+100)(-100\|+1)` | REJEITA | REJEITA (REJEITA, 46991 passos) | ✓ | x1 → x2 → x3 → ¬x1 e ¬x1 → x4 → x1: x1 e ¬x1 na mesma SCC. |
-| R5 | `(+1\|+1)(-1\|+10)(-10\|-1)` | REJEITA | REJEITA (REJEITA, 9211 passos) | ✓ | Contradição por propagação: x1 força x2, que força ¬x1. |
-| R6 | `(+01\|+01)(-01\|-01)` | REJEITA | REJEITA (REJEITA, 4267 passos) | ✓ | Mesma contradição de R1 com nome de dois bits. |
-| I1 | `(+2\|-1)` | REJEITA | REJEITA (SEM_TRANSICAO, 2 passos) | ✓ | Símbolo não permitido: '2' ∉ Σ; a fase 1 não tem transição para ele. |
-| I2 | `(+1\|-10)&(+1\|+1)` | REJEITA | REJEITA (SEM_TRANSICAO, 8 passos) | ✓ | Símbolo não permitido: '&' ∉ Σ (a conjunção é implícita). |
-| I3 | `(+1\|-10` | REJEITA | REJEITA (REJEITA, 8 passos) | ✓ | Codificação incompleta: a cláusula não é fechada (v6 lê B). |
-| I4 | `(+1\|-10)(` | REJEITA | REJEITA (REJEITA, 10 passos) | ✓ | Codificação incompleta: cláusula iniciada e não concluída (v1 lê B). |
-| I5 | `+1\|-10)` | REJEITA | REJEITA (REJEITA, 1 passo) | ✓ | Malformada: não começa com '(' (q0 lê '+'). |
-| I6 | `(+1)` | REJEITA | REJEITA (REJEITA, 4 passos) | ✓ | Quantidade incorreta de literais: apenas um (v3 lê ')'). |
-| I7 | `(+1\|-10\|+11)` | REJEITA | REJEITA (REJEITA, 8 passos) | ✓ | Quantidade incorreta de literais: três (v6 lê '\|'). |
+| A1 | `(a\|a)` | ACEITA | ACEITA (ACEITA, 114 passos) | ✓ | Fórmula simples: cláusula unitária a, satisfeita por a = 1. |
+| A2 | `(a\|b)(-a\|c)(-b\|-c)` | ACEITA | ACEITA (ACEITA, 1993 passos) | ✓ | Várias cláusulas: a = 1, b = 0, c = 1 satisfaz todas. |
+| A3 | `(a\|b)(a\|-b)(-b\|c)(c\|a)` | ACEITA | ACEITA (ACEITA, 1661 passos) | ✓ | Variáveis repetidas (a em três cláusulas): a = 1 e b = 0 satisfazem. |
+| A4 | `(a\|-b)(-a\|b)` | ACEITA | ACEITA (ACEITA, 791 passos) | ✓ | Literais positivos e negativos: a ↔ b; basta a = b. |
+| A5 | `(-a\|-b)(-b\|-c)(-c\|-a)` | ACEITA | ACEITA (ACEITA, 1040 passos) | ✓ | Todas as variáveis falsas satisfazem as três cláusulas. |
+| A6 | `(a\|-a)` | ACEITA | ACEITA (ACEITA, 189 passos) | ✓ | Tautologia: verdadeira para qualquer valor de a. |
+| A7 | `(-a\|b)(-b\|c)(-c\|d)(-d\|a)` | ACEITA | ACEITA (ACEITA, 4117 passos) | ✓ | Cadeia longa sem contradição: todas verdadeiras (ou todas falsas) satisfazem. |
+| A8 | `(a\|a)(-b\|-b)` | ACEITA | ACEITA (ACEITA, 427 passos) | ✓ | Variáveis diferentes com cláusulas unitárias: a = 1 e b = 0. |
+| A9 | `(z\|-z)` | ACEITA | ACEITA (ACEITA, 189 passos) | ✓ | A última letra do alfabeto, z, também é variável válida. |
+| R1 | `(a\|a)(-a\|-a)` | REJEITA | REJEITA (REJEITA, 1210 passos) | ✓ | Insatisfatível: exige a = 1 e a = 0. |
+| R2 | `(a\|b)(a\|-b)(-a\|b)(-a\|-b)` | REJEITA | REJEITA (REJEITA, 6798 passos) | ✓ | Contradição envolvendo variáveis: cada atribuição de (a, b) falsifica uma cláusula. |
+| R3 | `(a\|b)(-a\|c)(-b\|c)(-c\|d)(-d\|-c)` | REJEITA | REJEITA (REJEITA, 12144 passos) | ✓ | Implicações contraditórias: c → d → ¬c e ¬c → ¬a → b → c. |
+| R4 | `(-a\|b)(-b\|c)(-c\|-a)(a\|d)(-d\|a)` | REJEITA | REJEITA (REJEITA, 12380 passos) | ✓ | a → b → c → ¬a e ¬a → d → a: a e ¬a na mesma SCC. |
+| R5 | `(a\|a)(-a\|b)(-b\|-a)` | REJEITA | REJEITA (REJEITA, 3200 passos) | ✓ | Contradição por propagação: a força b, que força ¬a. |
+| R6 | `(z\|z)(-z\|-z)` | REJEITA | REJEITA (REJEITA, 1210 passos) | ✓ | Mesma contradição de R1 com a letra z. |
+| I1 | `(2\|-a)` | REJEITA | REJEITA (SEM_TRANSICAO, 1 passo) | ✓ | Símbolo não permitido: '2' ∉ Σ; a fase 1 não tem transição para ele. |
+| I2 | `(a\|-b)&(a\|a)` | REJEITA | REJEITA (SEM_TRANSICAO, 6 passos) | ✓ | Símbolo não permitido: '&' ∉ Σ (a conjunção é implícita). |
+| I3 | `(a\|-b` | REJEITA | REJEITA (REJEITA, 6 passos) | ✓ | Codificação incompleta: a cláusula não é fechada (v6 lê B). |
+| I4 | `(a\|-b)(` | REJEITA | REJEITA (REJEITA, 8 passos) | ✓ | Codificação incompleta: cláusula iniciada e não concluída (v1 lê B). |
+| I5 | `a\|-b)` | REJEITA | REJEITA (REJEITA, 1 passo) | ✓ | Malformada: não começa com '(' (q0 lê 'a'). |
+| I6 | `(a)` | REJEITA | REJEITA (REJEITA, 3 passos) | ✓ | Quantidade incorreta de literais: apenas um (v3 lê ')'). |
+| I7 | `(a\|-b\|c)` | REJEITA | REJEITA (REJEITA, 6 passos) | ✓ | Quantidade incorreta de literais: três (v6 lê '\|'). |
 | I8 | `()` | REJEITA | REJEITA (REJEITA, 2 passos) | ✓ | Quantidade incorreta de literais: cláusula vazia (v1 lê ')'). |
-| I9 | `(1\|-10)` | REJEITA | REJEITA (REJEITA, 2 passos) | ✓ | Malformada: literal sem sinal (v1 lê '1'). |
-| I10 | `(+\|-1)` | REJEITA | REJEITA (REJEITA, 3 passos) | ✓ | Malformada: nome de variável vazio (v2 lê '\|'). |
-| I11 | `(--1\|+1)` | REJEITA | REJEITA (REJEITA, 3 passos) | ✓ | Malformada: sinal duplicado (v2 lê '-'). |
-| I12 | `(+1\|-10))` | REJEITA | REJEITA (REJEITA, 9 passos) | ✓ | Malformada: ')' excedente (v7 lê ')'). |
+| I9 | `(ab\|c)` | REJEITA | REJEITA (REJEITA, 3 passos) | ✓ | Malformada: nome de variável com duas letras; cada variável é uma única letra (v3 lê 'b'). |
+| I10 | `(-\|a)` | REJEITA | REJEITA (REJEITA, 3 passos) | ✓ | Malformada: negação sem variável (v2 lê '\|'). |
+| I11 | `(--a\|b)` | REJEITA | REJEITA (REJEITA, 3 passos) | ✓ | Malformada: negação duplicada (v2 lê '-'). |
+| I12 | `(a\|-b))` | REJEITA | REJEITA (REJEITA, 7 passos) | ✓ | Malformada: ')' excedente (v7 lê ')'). |
 | I13 | ε | REJEITA | REJEITA (REJEITA, 1 passo) | ✓ | Entrada vazia: pela convenção adotada, ε ∉ L2SAT (m ≥ 1); q0 lê B. |
-| I14 | `(+1\|-1 0)` | REJEITA | REJEITA (SEM_TRANSICAO, 6 passos) | ✓ | Símbolo não permitido: o espaço ∉ Σ. |
-| I15 | `(+1\|+1)_(-1\|-1)` | ValueError | ValueError (construtor) | ✓ | O branco B não pode fazer parte da entrada: o construtor recusa a palavra. |
+| I14 | `(a\|-b )` | REJEITA | REJEITA (SEM_TRANSICAO, 5 passos) | ✓ | Símbolo não permitido: o espaço ∉ Σ. |
+| I15 | `(a\|a)_(-a\|-a)` | ValueError | ValueError (construtor) | ✓ | O branco B não pode fazer parte da entrada: o construtor recusa a palavra. |
+| I16 | `(A\|b)` | REJEITA | REJEITA (SEM_TRANSICAO, 1 passo) | ✓ | Símbolo não permitido: letra maiúscula ∉ Σ (as variáveis são só a–z). |
 <!-- /GERADO:casos -->
 
 Observações:
@@ -142,31 +143,36 @@ da Seção 3 e 300 instâncias geradas. Uma mutação é detectada quando ao men
 referência.
 
 <!-- GERADO:mutacao -->
-| Mutação na δ | Transição alterada | Execuções com resposta errada | Detectada? |
+| Mutação na δ | Transições alteradas | Execuções com defeito | Detectada? |
 |---|---|---|---|
-| fase 3 aceita em vez de rejeitar quando ℓ e ¬ℓ são condenados | δ(f3_confere_d, `+f`) | 63 de 329 | sim |
-| partida expandida ('e') tratada como não disparada | δ(p_fim_le, `+e`) | 139 de 329 | sim |
-| comparação de nomes trata bit 1 como igual a 0 | δ(c_compara_0, `1`) | 96 de 329 | sim |
-| candidata de nome mais longo não é descartada | δ(c_confere_final, `0`) | 1 de 329 | sim |
-| validação aceita cláusula com um só literal | δ(v3, `)`) | 1 de 329 | sim |
-| sobrevivente da comparação não é disparada | δ(c_aplica, `-c`) | 139 de 329 | sim |
-| propagação não segue para a parceira à esquerda | δ(p_qual_literal, `\|`) | 144 de 329 | sim |
+| fase 3 aceita em vez de rejeitar quando ℓ e ¬ℓ são condenados | δ(f3_confere, `(df` e `\|df`) (2 transições) | 139 de 330 | sim |
+| partida expandida ('e') tratada como não disparada | δ(p_fim_busca, `(e` e `\|e`) (2 transições) | 139 de 330 | sim |
+| origem negada: qualquer outra letra é reconhecida como complemento | δ(c_mira_-x, y), y ≠ x (650 transições) | 98 de 330 | sim |
+| origem positiva: o complemento '-x' não é procurado | δ(c_mira_+x, `-`) (26 transições) | 139 de 330 | sim |
+| validação aceita cláusula com um só literal | δ(v3, `)`) (1 transição) | 1 de 330 | sim |
+| ocorrência do complemento não é disparada (origem negada) | δ(c_dispara_-x, delimitador) (468 transições) | 139 de 330 | sim |
+| propagação não segue para a parceira à esquerda | δ(p_busca_disparada, `\|f`) (1 transição) | 5 de 330 | sim |
+| fase 3 não apaga o disparo de ocorrências não condenadas (a resposta continua correta) | δ(f3_confere, `(nf` e `\|nf`) (2 transições) | 60 de 330 | sim |
 <!-- /GERADO:mutacao -->
 
 Detectar todas as mutações mostra que os testes não passam por acaso. Cada parte da máquina
-(validação, comparação de nomes, propagação, conferência) é exercitada por casos capazes de revelar
-um erro nela.
+(validação, comparação de letras, propagação, conferência) é exercitada por casos capazes de revelar
+um erro nela. As mutações das famílias parametrizadas (`σx` e `x`) alteram as transições de **todas** as
+letras de uma vez; mutar uma só letra seria difícil de revelar, porque as instâncias geradas usam letras
+embaralhadas e muitas fórmulas não contêm aquela letra.
 
-Duas mutações foram reveladas por um único caso cada, e esse caso foi escrito à mão:
+Três mutações merecem comentário:
 
-- "candidata de nome mais longo não é descartada" só se manifesta quando há nomes de
-  **comprimentos diferentes**, como `1` e `10` (caso A2). As instâncias geradas usam nomes de
-  largura fixa e nunca exercitam essa situação.
-- "validação aceita cláusula com um só literal" só se manifesta numa entrada **malformada** (caso
-  I6). As instâncias geradas são sempre bem formadas.
+- "validação aceita cláusula com um só literal" só se manifesta numa entrada **malformada** (caso I6,
+  escrito à mão); as instâncias geradas são sempre bem formadas.
+- "propagação não segue para a parceira à esquerda" aparece em poucas execuções, porque só importa
+  quando o caminho até a contradição passa por um 2º literal disparado.
+- "fase 3 não apaga o disparo de ocorrências não condenadas" **não altera a resposta** (as marcas que
+  sobram não afetam a decisão); ela é detectada pelo critério de fita limpa na aceitação
+  (`test_fita_final_da_aceitacao_esta_limpa`), contado na última coluna como defeito.
 
-Isso justifica manter a tabela de casos manuais ao lado da comparação com instâncias aleatórias:
-cada uma cobre situações que a outra não alcança.
+Isso justifica manter a tabela de casos manuais e os testes de propriedades ao lado da comparação com
+instâncias aleatórias: cada um cobre situações que os outros não alcançam.
 
 ---
 
@@ -176,5 +182,5 @@ cada uma cobre situações que a outra não alcança.
   algoritmo SCC, que foi validado contra a força bruta nas pequenas.
 - Testes, mesmo numerosos, não provam correção. A garantia de correção vem das demonstrações da
   Etapa 2 e dos invariantes da Etapa 3; os testes confirmam que a implementação corresponde a elas.
-- As 132 transições de passagem nunca exercitadas (Etapa 3, Seção 7) não são cobertas, por serem
-  inalcançáveis pelos invariantes.
+- Das 9.199 transições, 1.303 não foram exercitadas na verificação da Etapa 3 (Seção 7): são
+  transições de passagem que dependem de combinações raras de letras ou que os invariantes excluem.

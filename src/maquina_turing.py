@@ -328,7 +328,7 @@ def resumo_execucao(r: ResultadoExecucao) -> str:
 
 def _principal() -> None:
     p = argparse.ArgumentParser(description="Executa a Máquina de Turing de L2SAT sobre uma palavra.")
-    p.add_argument("palavra", help="palavra de entrada, por exemplo '(+1|-10)(+10|+1)'; use '' para ε")
+    p.add_argument("palavra", help="palavra de entrada, por exemplo '(a|-b)(b|c)'; use '' para ε")
     p.add_argument("--limite", type=int, default=300000, help="limite de passos (padrão: 300000)")
     p.add_argument("--historico", type=int, default=0, metavar="K",
                    help="mostra os K primeiros passos do histórico")

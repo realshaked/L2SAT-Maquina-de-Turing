@@ -83,7 +83,7 @@ def comparacao() -> str:
         linhas.append(f"| `{fam}` | {r['total']} | {sat} | {r['concordam']} | {com_bruta} | {r['interrompidas']} |")
         total += r["total"]
         concordam += r["concordam"]
-    malformadas = ["".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 14))) for _ in range(1000)]
+    malformadas = ["".join(rng.choice("()|-abc") for _ in range(rng.randint(0, 14))) for _ in range(1000)]
     r = comparar_com_mt(malformadas)
     n_malf = sum(1 for x in r["linhas"] if x["referencia_scc"] is None)
     linhas.append(f"| palavras aleatórias sobre Σ | {r['total']} | {sum(1 for x in r['linhas'] if x['referencia_scc'])} "
@@ -95,24 +95,41 @@ def comparacao() -> str:
 
 # ---------------------------------------------------------------- 4. teste de mutação
 def mutacoes():
-    """Erros propositais na δ: (descrição, chave, nova transição)."""
+    """Erros propositais na δ: (descrição, rótulo da transição, [(chave, nova transição), ...])."""
     d = definicao.DELTA
+    L = definicao.LETRAS
+    delims = definicao.DELIMITADORES
     return [
         ("fase 3 aceita em vez de rejeitar quando ℓ e ¬ℓ são condenados",
-         ("f3_confere_d", "+f"), ("q_aceita", "+f", "R")),
+         "δ(f3_confere, `(df` e `\\|df`)",
+         [(("f3_confere", "(df"), ("q_aceita", "(df", "R")), (("f3_confere", "|df"), ("q_aceita", "|df", "R"))]),
         ("partida expandida ('e') tratada como não disparada",
-         ("p_fim_le", "+e"), ("p_nao_condena", "+e", "L")),
-        ("comparação de nomes trata bit 1 como igual a 0",
-         ("c_compara_0", "1"), ("c_varre_0", "1*", "R")),
-        ("candidata de nome mais longo não é descartada",
-         ("c_confere_final", "0"), ("c_varre_final", "0", "R")),
+         "δ(p_fim_busca, `(e` e `\\|e`)",
+         [(("p_fim_busca", "(e"), ("p_limpa_dir", "(n", "R")), (("p_fim_busca", "|e"), ("p_limpa_dir", "|n", "R"))]),
+        ("origem negada: qualquer outra letra é reconhecida como complemento",
+         "δ(c_mira_-x, y), y ≠ x",
+         [((f"c_mira_-{x}", y), (f"c_dispara_-{x}", y, "L")) for x in L for y in L if y != x]),
+        ("origem positiva: o complemento '-x' não é procurado",
+         "δ(c_mira_+x, `-`)",
+         [((f"c_mira_+{x}", "-"), (f"c_varre_+{x}", "-", "R")) for x in L]),
         ("validação aceita cláusula com um só literal",
-         ("v3", ")"), ("v7", ")", "R")),
-        ("sobrevivente da comparação não é disparada",
-         ("c_aplica", "-c"), ("c_aplica", "-", "L")),
+         "δ(v3, `)`)",
+         [(("v3", ")"), ("v7", ")", "R"))]),
+        ("ocorrência do complemento não é disparada (origem negada)",
+         "δ(c_dispara_-x, delimitador)",
+         [((f"c_dispara_-{x}", y), (f"c_varre_-{x}", y, "R")) for x in L for y in delims]),
         ("propagação não segue para a parceira à esquerda",
-         ("p_qual_literal", "|"), ("p_vai_barra", "|", "R")),
+         "δ(p_busca_disparada, `\\|f`)",
+         [(("p_busca_disparada", "|f"), ("p_busca_disparada", "|e", "R"))]),
+        ("fase 3 não apaga o disparo de ocorrências não condenadas (a resposta continua correta)",
+         "δ(f3_confere, `(nf` e `\\|nf`)",
+         [(("f3_confere", "(nf"), ("f3_confere", "(nf", "R")), (("f3_confere", "|nf"), ("f3_confere", "|nf", "R"))]),
     ], d
+
+
+def fita_suja(fita) -> bool:
+    """Ao aceitar, a fita deve conter só o marcador #Q, delimitadores 'n' sem disparo, letras, '-' e ')'."""
+    return any(definicao.eh_delimitador(x) and definicao.partes_delim(x)[1:] != ("n", "") for x in fita)
 
 
 def teste_mutacao() -> str:
@@ -122,23 +139,25 @@ def teste_mutacao() -> str:
     palavras += [gerar_instancia(rng.choice(FAMILIAS), rng.randint(1, 8), rng.randint(2, 10), s).palavra
                  for s in range(300)]
     esperado = {w: decidir_referencia(w) is True for w in palavras}
-    cab = ["| Mutação na δ | Transição alterada | Execuções com resposta errada | Detectada? |",
+    cab = ["| Mutação na δ | Transições alteradas | Execuções com defeito | Detectada? |",
            "|---|---|---|---|"]
     linhas = []
-    for descricao, chave, nova in lista:
+    for descricao, rotulo, alteracoes in lista:
         delta = dict(original)
-        delta[chave] = nova
+        for chave, nova in alteracoes:
+            assert chave in delta, chave
+            delta[chave] = nova
 
         class Mutante(TuringMachine):
             pass
         Mutante.delta = delta
-        erradas = 0
+        com_defeito = 0
         for w in palavras:
             mt = Mutante(w)
-            aceita, _, _ = mt.execute(10**6)
-            erradas += aceita != esperado[w]
-        linhas.append(f"| {texto(descricao)} | δ({chave[0]}, {md(chave[1])}) | {erradas} de {len(palavras)} | "
-                      f"{'sim' if erradas else 'NÃO'} |")
+            aceita, _, fita = mt.execute(10**6)
+            com_defeito += aceita != esperado[w] or (aceita and fita_suja(fita))
+        linhas.append(f"| {texto(descricao)} | {rotulo} ({len(alteracoes)} {'transição' if len(alteracoes) == 1 else 'transições'}) | {com_defeito} de {len(palavras)} | "
+                      f"{'sim' if com_defeito else 'NÃO'} |")
     return "\n".join(cab + linhas)
 
 

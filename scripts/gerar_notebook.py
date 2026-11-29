@@ -11,9 +11,85 @@ Uso (na raiz do projeto):
 """
 import json
 import os
+import re
+import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESTINO = os.path.join(RAIZ, "notebook", "L2SAT_Maquina_de_Turing.ipynb")
+sys.path.insert(0, os.path.join(RAIZ, "src"))
+
+import delta_l2sat as d  # noqa: E402
+import experimentos as ex  # noqa: E402
+
+
+def dec(x: float, casas: int = 2) -> str:
+    """Número com vírgula decimal (padrão brasileiro)."""
+    return f"{x:.{casas}f}".replace(".", ",")
+
+
+def mil(x: float) -> str:
+    return f"{x:,.0f}".replace(",", ".")
+
+
+def calcular_variaveis() -> dict:
+    """
+    Números citados nos textos do notebook. Os que vêm do experimento são calculados dos dados em
+    resultados/, para que o texto nunca diverja deles (tokens @NOME@ nos textos).
+    """
+    with open(os.path.join(RAIZ, "tests", "test_maquina_turing.py"), encoding="utf-8") as f:
+        n_testes = len(re.findall(r"^    def test_", f.read(), flags=re.M))
+    v = {"Q": len(d.Q), "FAMILIAS": len(d.DESCRICAO_ESTADOS), "SIGMA": len(d.SIGMA), "GAMMA": len(d.GAMMA),
+         "DELTA": mil(len(d.DELTA)), "REGRAS": len(d.REGRAS), "TESTES": n_testes}
+    caminho = os.path.join(RAIZ, "resultados", "dados_experimentais.csv")
+    if not os.path.exists(caminho):
+        print("AVISO: resultados/dados_experimentais.csv não existe; números do experimento ficam como '?'.")
+        return v
+    import numpy as np
+    try:
+        df = ex.carregar_dados(caminho)
+        ex.por_instancia(df)
+        v.update(_numeros_do_experimento(df, np))
+    except Exception as erro:       # dados antigos ou experimento ainda em andamento
+        print(f"AVISO: números do experimento indisponíveis ({type(erro).__name__}: {erro}).")
+    return v
+
+
+def _numeros_do_experimento(df, np) -> dict:
+    v = {}
+    resumo = ex.resumo_por_tamanho(df)
+    aj = ex.tabela_ajustes(resumo).set_index("serie")
+    inst = ex.trabalho_por_instancia(ex.por_instancia(df))
+    fit = ex.ajustar_modelo_custo(inst)
+    v.update({
+        "EXECS": mil(len(df)), "N_MIN": int(resumo["tamanho"].min()), "N_MAX": int(resumo["tamanho"].max()),
+        "EXP_PRI": dec(aj.loc["principal", "expoente_b"]), "EXP_ALE": dec(aj.loc["aleatoria", "expoente_b"]),
+        "EXP_PIOR": dec(aj.loc["pior_caso", "expoente_b"]),
+        "IC_MIN": dec(aj["ic95_b_inf"].min()), "IC_MAX": dec(aj["ic95_b_sup"].max()),
+        "ERRO_MIN": f"{100 * min(aj['mape_linear'].min(), aj['mape_exponencial'].min()):.0f}%",
+        "ERRO_MAX": f"{100 * max(aj['mape_linear'].max(), aj['mape_exponencial'].max()):.0f}%",
+        "R2": dec(fit["r2"], 5), "R2_V": dec(fit["r2"], 5).replace(",", "{,}"),
+        "ALFA": dec(fit["alfa"], 1), "BETA": dec(fit["beta"], 1), "GAMA": dec(fit["gama"], 1),
+        "ERRO_MED": dec(100 * fit["erro_relativo_mediano"], 1),
+    })
+    ale = inst[inst["serie"] == "aleatoria"]
+    v["PCT_SAT_ALE"] = f"{100 * ale['satisfativel_ref'].mean():.0f}%"
+    for serie, chave in (("principal", "RAZAO_PRI"), ("pior_caso", "RAZAO_PIOR")):
+        g = inst[inst["serie"] == serie]
+        g = g[g["tamanho"] == g["tamanho"].max()]
+        v[chave] = dec(g[~g["satisfativel_ref"]]["passos"].mean() / g[g["satisfativel_ref"]]["passos"].mean(), 1)
+    pior = resumo[(resumo["serie"] == "pior_caso") & (resumo["m"] >= 17)]
+    v["EXP_FIM"] = dec(np.polyfit(np.log(pior["tamanho"]), np.log(pior["passos_media"]), 1)[0])
+    v["MAX_PASSOS"] = dec(df["passos"].max() / 1e6, 1)
+    ns = 1e9 * inst["tempo_mediana_s"] / inst["passos"]
+    v["NS_PASSO"] = f"{ns[inst['passos'] >= 100_000].median():.0f}"
+    amb = os.path.join(RAIZ, "resultados", "ambiente.json")
+    if os.path.exists(amb):
+        with open(amb, encoding="utf-8") as f:
+            v["DURACAO"] = f"{json.load(f)['duracao_total_s'] / 60:.0f}"
+    return v
+
+
+VARS = calcular_variaveis()
 
 # Integrantes do grupo (até 3): edite aqui e regenere o notebook.
 INTEGRANTES = [
@@ -33,6 +109,8 @@ celulas = []
 
 
 def md(texto: str) -> None:
+    for chave, valor in VARS.items():
+        texto = texto.replace(f"@{chave}@", str(valor))
     celulas.append(("markdown", texto.strip("\n")))
 
 
@@ -65,7 +143,7 @@ md(rf"""
 **Sumário:** 1. Introdução · 2. Definição formal · 3. Implementação · 4. Testes · 5. Análise de
 complexidade · 6. Discussão · 7. Conclusão · 8. Referências
 
-**Como executar:** *Ambiente de execução → Executar tudo* (2 a 4 minutos, sem instalar nada). As
+**Como executar:** *Ambiente de execução → Executar tudo* (menos de 5 minutos, sem instalar nada). As
 células de código longas ficam sob títulos próprios, que podem ser recolhidos pela seta ao lado do
 título. Demonstrações completas e relatórios de cada etapa: pasta `docs/` do
 [repositório]({URL_REPO}).
@@ -103,7 +181,7 @@ md(r"""
 
 **Problema.** Dada uma fórmula booleana em forma normal conjuntiva com exatamente dois literais por
 cláusula, decidir se alguma atribuição de valores às variáveis a torna verdadeira (2-SAT). Exemplo:
-$(x_1 \lor \neg x_2) \land (x_2 \lor x_3)$ é satisfatível com $x_1 = x_2 = x_3 = 1$.
+$(a \lor \neg b) \land (b \lor c)$ é satisfatível com $a = b = c = 1$.
 
 **Linguagem escolhida.** $L_{2SAT} = \{\langle \varphi \rangle \mid \varphi \text{ é uma fórmula 2-FNC satisfatível}\}$.
 
@@ -134,17 +212,19 @@ Uma **variável** vale 0 ou 1; um **literal** é $x$ ou $\neg x$; uma **cláusul
 exatamente dois literais (a cláusula unitária $(x)$ é escrita $(x \lor x)$); a **fórmula** é a
 conjunção de $m \geq 1$ cláusulas.
 
-**Alfabeto de entrada:** $\Sigma$ = { `(` `)` `|` `+` `-` `0` `1` }. Cada variável tem um nome binário
-$u$; o literal $x_u$ é escrito `+u`, o literal $\neg x_u$ é escrito `-u`, a cláusula $(a \lor b)$ é
-escrita `(a|b)`, e a fórmula é a concatenação das cláusulas.
+**Alfabeto de entrada:** $\Sigma$ = { `(` `)` `|` `-` `a` … `z` }. Cada variável é uma letra minúscula
+(`a` a `z`, no máximo 26 variáveis); o literal $x$ é escrito `x`, o literal $\neg x$ é escrito `-x` (a
+negação é o prefixo `-`), a cláusula $(a \lor b)$ é escrita `(a|b)`, e a fórmula é a concatenação das
+cláusulas.
 
-- `(+1|-10)(+10|+11)` ≡ $(x_1 \lor \neg x_2) \land (x_2 \lor x_3)$ — satisfatível
-- `(+1|+1)(-1|-1)` ≡ $x_1 \land \neg x_1$ — insatisfatível
-- malformadas: `(+1)` (um literal), `(+1|-10|+11)` (três), `(+2|-1)` (símbolo fora de $\Sigma$),
-  `(+1|-10` (incompleta) e a palavra vazia ε
+- `(a|-b)(b|c)` ≡ $(a \lor \neg b) \land (b \lor c)$ — satisfatível
+- `(a|a)(-a|-a)` ≡ $a \land \neg a$ — insatisfatível
+- malformadas: `(a)` (um literal), `(a|-b|c)` (três), `(2|-a)` (símbolo fora de $\Sigma$),
+  `(a|-b` (incompleta) e a palavra vazia ε
 
 As palavras bem formadas formam uma linguagem regular, reconhecida por um autômato de 8 estados, que é
-a fase 1 da máquina. Duas ocorrências são da mesma variável quando os nomes são idênticos.
+a fase 1 da máquina. Duas ocorrências são da mesma variável quando têm a mesma letra. Cada literal
+negado custa um símbolo `-` a mais: com $m$ cláusulas e $t$ literais negados, $|w| = 5m + t$.
 
 ## 2.2 A linguagem L2SAT
 
@@ -192,23 +272,24 @@ A correção se apoia em três fatos, demonstrados em `docs/etapa2_fundamentacao
 > 3. **Conferência.** Troque `#P` por `#Q`. Se houver condenadas de $\ell$ e de $\neg \ell$, rejeite.
 > 4. Aceite."
 
-"Disparar todas as ocorrências de um literal" é uma **sub-rotina** que compara nomes em paralelo:
-guarda um bit no estado e confere esse bit em todas as candidatas numa única varredura. Como a MT não
-tem pilha de chamadas, o marcador `#P`/`#Q` serve também de endereço de retorno da sub-rotina.
+"Disparar todas as ocorrências de um literal" é uma **sub-rotina**: ela lê o literal de origem (o sinal e a
+letra), guarda-o no estado, volta ao marcador e faz uma única varredura da fita, disparando as
+ocorrências do literal complementar (mesma letra, sinal oposto). Como a MT não tem pilha de chamadas, o
+marcador `#P`/`#Q` serve também de endereço de retorno da sub-rotina.
 
-**As marcas ficam na própria entrada.** O delimitador antes de cada literal (`(` ou `|`) guarda o
-resultado do teste (`n`, `d`), e o sinal (`+`/`-`) guarda as marcas temporárias: disparada `f`,
-expandida `e`, origem `s` e candidata `c`. Cada combinação é um símbolo de $\Gamma$; por exemplo, `-fc`
-é um sinal negativo, disparado e candidato.
+**As marcas ficam no delimitador** que antecede cada literal (`(` ou `|`), porque um literal positivo
+é só uma letra e não tem célula de sinal. O delimitador guarda o resultado do teste (`n` ou `d`) e a
+propagação (`f` disparada, `e` expandida); cada combinação é um símbolo de $\Gamma$. Por exemplo, `|df`
+é o separador de uma ocorrência condenada e disparada. As letras, o `-` e o `)` nunca são alterados.
 
 ## 2.5 A 7-upla
 
 | Componente | Valor |
 |---|---|
-| $Q$ | 51 estados (tabela abaixo) |
-| $\Sigma$ | os 7 símbolos da codificação |
-| $\Gamma$ | 32 símbolos: $\Sigma$, versões marcadas, os marcadores `#P` e `#Q` e o branco |
-| $\delta$ | 734 transições, descritas por 128 regras (tabela abaixo) |
+| $Q$ | @Q@ estados, em @FAMILIAS@ famílias (tabela abaixo) |
+| $\Sigma$ | os @SIGMA@ símbolos da codificação: `(`, `)`, `\|`, `-` e as letras `a` … `z` |
+| $\Gamma$ | @GAMMA@ símbolos: $\Sigma$, os delimitadores marcados, os marcadores `#P` e `#Q` e o branco |
+| $\delta$ | @DELTA@ transições, descritas por @REGRAS@ regras (tabela abaixo) |
 | $q_0$ | `q0` |
 | $B$ | `_` |
 | $F$ | {`q_aceita`}; o estado `q_rejeita` não pertence a $F$ |
@@ -232,7 +313,8 @@ print(definicao.resumo())
 print("Verificação estrutural:", definicao.verificar_estrutura() or "OK")
 ''')
 md("### Estados ($Q$)\n\nCada estado com sua fase, finalidade, quando é acessado e quando sai. Estados "
-   "com sufixo σ (sinal) ou β (bit) valem por dois, porque guardam essa informação no controle finito.")
+   "com sufixo σx valem por 52 (2 sinais × 26 letras) e os com sufixo x valem por 26: o sinal e a letra do "
+   "literal de origem ficam guardados no controle finito.")
 code(r'''
 # Tabela de estados, gerada da definição.
 pd.DataFrame([(nome, *descricao) for nome, descricao in definicao.DESCRICAO_ESTADOS.items()],
@@ -240,17 +322,25 @@ pd.DataFrame([(nome, *descricao) for nome, descricao in definicao.DESCRICAO_ESTA
 ''')
 md("### Alfabeto da fita ($\\Gamma$)")
 code(r'''
-# Os 32 símbolos de Γ e o significado de cada um.
-pd.DataFrame([(x, "sim" if x in definicao.SIGMA else "não", definicao.significado(x)) for x in definicao.GAMMA],
-             columns=["símbolo", "∈ Σ?", "significado"])
+# Os símbolos de Γ e o significado de cada um (as 26 letras numa só linha).
+linhas_gamma = []
+for x in definicao.GAMMA:
+    if x in definicao.LETRAS[1:]:
+        continue
+    rotulo = "a … z" if x == "a" else x
+    linhas_gamma.append((rotulo, "sim" if x in definicao.SIGMA else "não", definicao.significado(x)))
+pd.DataFrame(linhas_gamma, columns=["símbolo", "∈ Σ?", "significado"])
 ''')
 md("### Função de transição ($\\delta$)\n\nCada linha é uma **regra**, que vale para todos os símbolos da "
    "classe indicada. \"Mantém\" significa escrever o mesmo símbolo lido; \"demais símbolos\" são os que não "
-   "aparecem em outra linha do mesmo estado. A expansão completa, com as 734 transições, está em "
+   "aparecem em outra linha do mesmo estado; regras de estados com σx valem para todas as letras e os dois "
+   "sinais. A expansão completa, com as @DELTA@ transições, está em "
    "`docs/delta_l2sat_completa.csv`.")
 code(r'''
 # δ na forma compacta: estado atual, símbolo(s) lido(s), símbolo escrito, movimento e próximo estado.
 def simbolos_da_regra(regra):
+    if regra.rotulo_simbolos:
+        return regra.rotulo_simbolos
     lista = " ".join(regra.simbolos)
     if len(regra.simbolos) > 6:
         return f"{regra.classe} ({len(regra.simbolos)} símbolos)"
@@ -270,15 +360,17 @@ md(r"""
   e de $\neg \ell$.
 - **Símbolo fora de $\Sigma$:** não há transição, e a máquina para fora de $F$, o que é rejeição. Em
   entradas bem formadas, os invariantes da construção garantem que nunca falta transição.
-- **Custo** ($N = |w|$, $m$ cláusulas, nomes de $k$ bits): a fase 1 custa exatamente $2N + 2$ passos.
-  Cada uma das $2m$ partidas faz no máximo $2m$ expansões, e cada expansão custa $O(kN)$ (algumas
-  varreduras da fita por bit do nome). Logo, $\Omega(N^2) \le T(N) \le O(N^3)$. O espaço é de $N + 3$
-  células.
+- **Custo** ($N = |w|$, $m$ cláusulas, com $5m \le N \le 7m$): a fase 1 custa exatamente $2N + 2$ passos.
+  Cada uma das $2m$ partidas faz no máximo $2m$ expansões, e cada expansão custa $O(N)$: a sub-rotina lê a
+  origem, volta ao marcador e varre a fita uma vez, e achar a próxima ocorrência disparada é outra
+  varredura. Logo, $\Omega(N^2) \le T(N) \le O(N^3)$. O limite superior é atingido: num anel de
+  implicações com cláusulas repetidas, os passos ficam perto de $0{,}18\,N^3$ (testado no simulador). O
+  espaço é de $N + 2$ células.
 
 ## 2.7 Diagrama de estados
 
 Visão por fases: cada caixa é um estado ou grupo de estados. `q_rejeita` aparece duas vezes só para
-evitar cruzamento de setas. O diagrama com os 51 estados está em `docs/etapa3_definicao_formal.md`.
+evitar cruzamento de setas. O diagrama com todas as famílias de estados está em `docs/etapa3_definicao_formal.md`.
 """)
 code(r'''
 # Diagrama de estados por fases, desenhado com matplotlib.
@@ -296,8 +388,7 @@ def desenhar_diagrama_fases():
         "F1": (0.07, 0.50, "Fase 1: validação\nq0 … v7, v_retorna", None),
         "R1": (0.07, 0.12, "q_rejeita", "#d03b3b"),
         "BT": (0.27, 0.50, "p_busca_teste", None),
-        "MP": (0.27, 0.86, "p_marca_partida", None),
-        "SUB": (0.55, 0.86, "Sub-rotina c_*\ndispara o complemento\nda origem", None),
+        "SUB": (0.55, 0.86, "Sub-rotina c_*\nlê a origem e dispara\no complemento", None),
         "PS": (0.55, 0.50, "p_busca_disparada", None),
         "FIM": (0.41, 0.26, "p_fim_*, p_limpa_*\ngrava n/d e limpa", None),
         "IF3": (0.27, 0.06, "p_inicia_fase3\n(#P vira #Q)", None),
@@ -312,7 +403,7 @@ def desenhar_diagrama_fases():
         textos[nome] = ax.text(x, y, texto, ha="center", va="center", fontsize=9, bbox=estilo, color="#0b0b0b")
     setas = [  # (origem, destino, rótulo, curvatura, posição do rótulo na seta, deslocamento (dx, dy) do rótulo)
         ("F1", "R1", "malformada", 0, 0.5, (0, 0)), ("F1", "BT", "bem formada\n(escreve #P)", 0, 0.5, (0, -0.09)),
-        ("BT", "MP", "há ocorrência\nnão testada", 0, 0.5, (0, 0)), ("MP", "SUB", "", 0, 0.5, (0, 0)),
+        ("BT", "SUB", "há ocorrência\nnão testada", 0, 0.5, (-0.06, 0.03)),
         ("SUB", "PS", "volta\ncom #P", 0.35, 0.5, (-0.045, 0)),
         ("PS", "SUB", "parceira\nvira origem", 0.35, 0.5, (0.05, 0)),
         ("PS", "FIM", "ponto fixo", 0, 0.5, (0, 0)), ("FIM", "BT", "próxima\npartida", 0, 0.5, (0, 0)),
@@ -385,10 +476,11 @@ escrever_modulo("src/codificacao.py", "SRC", r"""
 motivo do erro, usado só para explicar resultados); `formula_para_texto`.
 """)
 escrever_modulo("src/gerador_instancias.py", "SRC", r"""
-`gerar_instancia(família, n, m, semente)`, com as famílias `aleatoria`, `satisfativel` (atribuição
-plantada), `insatisfativel` (núcleo contraditório mais ruído), `cadeia_sat` e `cadeia_insat` (cadeias
-longas de implicação). Os nomes têm largura fixa $k$, então $|w| = m(2k + 5)$ é exato, e a mesma
-semente gera sempre a mesma fórmula.
+`gerar_instancia(família, n, m, semente, negativos)`, com as famílias `aleatoria`, `satisfativel`
+(atribuição plantada), `insatisfativel` (núcleo contraditório mais ruído), `cadeia_sat` e `cadeia_insat`
+(cadeias longas de implicação). As variáveis são as letras `a` … `z`. Com `negativos` $= t$, toda fórmula
+tem exatamente $t$ literais negados, então $|w| = 5m + t$ é exato, e a mesma semente gera sempre a mesma
+fórmula.
 """)
 
 md(r"""
@@ -403,20 +495,20 @@ from codificacao import codificar, formula_de_inteiros, formula_para_texto
 from gerador_instancias import FAMILIAS, gerar_instancia
 from maquina_turing import MaquinaTuring, TuringMachine, executar_palavra
 
-formula = formula_de_inteiros([[1, -2], [2, 1]])      # (x1 ∨ ¬x2) ∧ (x2 ∨ x1)
+formula = formula_de_inteiros([[1, -2], [2, 1]])      # (a ∨ ¬b) ∧ (b ∨ a)
 w = codificar(formula)
 accept, steps, final_tape = TuringMachine(w).execute()
 print(formula_para_texto(formula), "→", w)
 print("accept =", accept, "| steps =", steps, "| fita final:", " ".join(final_tape))
 
-mt = TuringMachine("(+1|+1)(-1|-1)")                   # x1 ∧ ¬x1: interrompida em 100 passos e retomada
+mt = TuringMachine("(a|a)(-a|-a)")                     # a ∧ ¬a: interrompida em 100 passos e retomada
 print("com limite 100:", mt.execute(step_limit=100)[:2], mt.status, "→ retomada:", mt.execute()[:2], mt.status)
 ''')
-md("**Passo a passo.** Os 8 primeiros passos com `(+1|-1)`: a fase 1 percorre a palavra para a direita. A "
+md("**Passo a passo.** Os 8 primeiros passos com `(a|-a)`: a fase 1 percorre a palavra para a direita. A "
    "célula sob a cabeça aparece entre colchetes.")
 code(r'''
 # Executa um passo de cada vez e mostra a configuração (estado e fita).
-mt = TuringMachine("(+1|-1)")
+mt = TuringMachine("(a|-a)")
 print(mt.configuracao())
 for _ in range(8):
     mt.step()
@@ -427,10 +519,10 @@ md("**Entradas de cada tipo.** A interpretação é lida na própria fita final:
 code(r'''
 # Uma entrada de cada tipo: situação final, número de passos e interpretação.
 exemplos = {
-    "satisfatível": "(+1|-10)(+10|+1)",
-    "insatisfatível (cadeia de implicações)": "(+1|+10)(-1|+11)(-10|+11)(-11|+100)(-100|-11)",
-    "malformada (cláusula não fechada)": "(+1|-10",
-    "símbolo fora de Σ": "(+2|-1)",
+    "satisfatível": "(a|-b)(b|a)",
+    "insatisfatível (cadeia de implicações)": "(a|b)(-a|c)(-b|c)(-c|d)(-d|-c)",
+    "malformada (cláusula não fechada)": "(a|-b",
+    "símbolo fora de Σ": "(2|-a)",
     "palavra vazia": "",
 }
 linhas = []
@@ -453,15 +545,16 @@ Grafo de implicação com componentes fortemente conexas (Kosaraju–Sharir) e f
 **apenas** para dizer qual deveria ser a resposta; a decisão é sempre da MT.
 """)
 escrever_modulo("tests/test_maquina_turing.py", "TESTES", r"""
-33 testes (`unittest`) sobre a tabela de casos, a 7-upla, o simulador (template, 1 passo por transição,
+@TESTES@ testes (`unittest`) sobre a tabela de casos, a 7-upla, o simulador (template, 1 passo por transição,
 equivalência entre `step` e `execute`, expansão da fita, laço infinito detectado pelo limite), a
 codificação, o gerador e a comparação com a referência.
 """)
 md(r"""
 ## 4.1 Execução dos testes
 
-O resumo final deve indicar que todos passaram. No Colab, 2 testes que comparam a máquina com arquivos
-de `docs/` são pulados (`skipped=2`), porque essa pasta só existe no repositório.
+O resumo final deve indicar que todos passaram. No Colab, 3 testes são pulados (`skipped=3`): dois
+comparam a máquina com arquivos de `docs/`, pasta que só existe no repositório, e um usa o módulo
+`experimentos.py`, que só é gravado na seção 5.
 """)
 code(r'''
 # Executa todos os testes automatizados.
@@ -508,7 +601,7 @@ for familia in FAMILIAS:
                 for _ in range(50)]
     r = comparar_com_mt(palavras)
     linhas.append((familia, r["total"], r["concordam"], r["divergem"]))
-aleatorias = ["".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 14))) for _ in range(200)]
+aleatorias = ["".join(rng.choice("()|-abc") for _ in range(rng.randint(0, 14))) for _ in range(200)]
 r = comparar_com_mt(aleatorias)
 linhas.append(("palavras aleatórias sobre Σ", r["total"], r["concordam"], r["divergem"]))
 pd.DataFrame(linhas, columns=["origem", "execuções", "concordam", "divergem"])
@@ -521,9 +614,11 @@ md(r"""
 ## 5.1 Método
 
 - **Medida principal:** o número de transições da MT (passos). O tempo em segundos é complementar.
-- **Tamanhos:** 30 tamanhos de palavra, de 14 a 465 símbolos ($m = n = 2, \dots, 31$).
+- **Tamanhos:** 30 tamanhos de palavra, de @N_MIN@ a @N_MAX@ símbolos ($m = 2, \dots, 31$ cláusulas e
+  $n = \min(m, 26)$ variáveis). Cada fórmula tem exatamente $m$ literais negados, então $|w| = 6m$ é o
+  mesmo para todas as instâncias de um tamanho.
 - **Séries:** `principal` (50% satisfatíveis e 50% insatisfatíveis, por construção), `aleatoria`
-  (uniforme, com $m/n = 1$) e `pior_caso` (cadeias longas de implicação).
+  (uniforme, com $m/n = 1$ até 26 variáveis) e `pior_caso` (cadeias longas de implicação).
 - **Instâncias × execuções:** em cada tamanho, **20 instâncias** (fórmulas diferentes) e **10
   execuções** de cada uma. Como a MT é determinística, as 10 execuções dão o mesmo número de passos
   (isso é verificado); elas servem para medir o tempo, que varia. As barras de erro dos passos vêm,
@@ -539,32 +634,34 @@ escrever_modulo("src/experimentos.py", "SRC", r"""
 As séries e os 30 tamanhos; `medir_execucao` (cronometra só o `execute()`); a agregação (média, desvio
 padrão e IC 95%); o ajuste dos modelos de crescimento; o modelo de custo da seção 2.6; e os gráficos.
 """)
-md("**Os 30 tamanhos de palavra.** $m$ cláusulas, $n$ variáveis, $k$ bits por nome e $|w| = m(2k + 5)$.")
+md("**Os 30 tamanhos de palavra.** $m$ cláusulas, $n$ variáveis, $t$ literais negados e $|w| = 5m + t$.")
 code(r'''
 # Tabela dos tamanhos usados nas três séries.
 import experimentos as ex
-from codificacao import largura_nomes, tamanho_palavra
+from codificacao import tamanho_palavra
 
-tamanhos = pd.DataFrame([(m, n, largura_nomes(n), tamanho_palavra(m, largura_nomes(n)))
+tamanhos = pd.DataFrame([(m, n, ex.negativos_do_tamanho(m), tamanho_palavra(m, ex.negativos_do_tamanho(m)))
                          for n, m in ex.SERIES_PADRAO[0].tamanhos()],
-                        columns=["m", "n", "k", "|w|"])
+                        columns=["m", "n", "t", "|w|"])
 tamanhos.T
 ''')
 
 md(r"""
 ## 5.3 Dados do experimento
 
-O experimento completo (3 séries × 30 tamanhos × 20 instâncias × 10 execuções = 18.000 execuções) leva
-cerca de 1h40 num computador comum. Por isso, `MODO` define de onde vêm os dados:
+O experimento completo (3 séries × 30 tamanhos × 20 instâncias × 10 execuções = @EXECS@ execuções) leva
+cerca de @DURACAO@ minutos num computador comum (no Colab pode levar mais). `MODO` define de onde vêm
+os dados:
 
-- `"carregar"` (padrão): usa o CSV do experimento completo publicado no repositório, em segundos. Se o
+- `"completo"` (padrão): repete o experimento inteiro. A MT é determinística e as sementes são fixas,
+  então os passos e os expoentes saem iguais aos do experimento original; só os tempos em segundos mudam.
+- `"carregar"`: usa o CSV do experimento completo publicado no repositório, em segundos. Se o
   download falhar, cai para `"rapido"`.
 - `"rapido"`: roda agora uma versão reduzida (4 instâncias, 1 execução), só para demonstração.
-- `"completo"`: repete o experimento inteiro.
 """)
 code(r'''
-# Origem dos dados: "carregar", "rapido" ou "completo".
-MODO = "carregar"
+# Origem dos dados: "completo", "carregar" ou "rapido".
+MODO = "completo"
 ''')
 md("A célula seguinte obtém os dados e confere a execução: determinismo, concordância com a referência e "
    "execuções interrompidas.")
@@ -643,7 +740,7 @@ plt.show()
 ''')
 md(r"""
 **Tabela de ajustes.** O expoente $b$ estimado (com IC 95%) e o erro relativo médio de cada modelo. Os
-intervalos de confiança ficam inteiramente **entre 2 e 3**; os modelos linear e exponencial erram muito;
+intervalos de confiança ficam inteiramente **entre @IC_MIN@ e @IC_MAX@**; os modelos linear e exponencial erram muito;
 entre os expoentes fixos, $N^2$ descreve melhor a série aleatória e $N^3$ o pior caso.
 """)
 code(r'''
@@ -665,7 +762,7 @@ md(r"""
 Tempo em segundos (mediana das 10 execuções de cada instância).
 
 **O que observar:** as curvas têm a mesma forma das de passos. O tempo é proporcional ao número de
-transições (cerca de 100 nanossegundos por passo neste simulador): ele mede a velocidade do Python, não
+transições (cerca de @NS_PASSO@ nanossegundos por passo neste simulador): ele mede a velocidade do Python, não
 a complexidade da máquina.
 """)
 code(r'''
@@ -677,8 +774,8 @@ md(r"""
 ## 5.7 Gráfico 4 — Por que cada série cresce como cresce
 
 Para cada instância, contamos em Python, **sem executar a MT**, quantas vezes ela chamará a sub-rotina
-(partidas, expansões e conferências) e ajustamos $T \approx C(\alpha k + \beta)N + \gamma \cdot 2mN$,
-o custo previsto na seção 2.6. Se a análise teórica estiver certa, os pontos caem sobre a diagonal.
+(partidas, expansões e conferências) e ajustamos $T \approx (\alpha P + \beta E + \gamma Q)\,N + 2N + 2$, com $P$ partidas, $E$ expansões e
+$Q$ conferências da fase 3 (o custo previsto na seção 2.6). Se a análise teórica estiver certa, os pontos caem sobre a diagonal.
 """)
 code(r'''
 # Gráfico 4.
@@ -686,8 +783,8 @@ fig = ex.grafico_modelo_custo(inst)
 plt.show()
 ''')
 md(r"""
-**Coeficientes do modelo.** Eles têm significado: $\alpha \approx 2$ varreduras por bit do nome,
-$\beta \approx 6$ varreduras fixas por chamada e $\gamma \approx 4$ por partida. O que diferencia as
+**Coeficientes do modelo.** Eles têm significado: $\alpha \approx @ALFA@$ varreduras da fita por partida,
+$\beta \approx @BETA@$ por expansão e $\gamma \approx @GAMA@$ por conferência. O que diferencia as
 séries é quantas ocorrências cada partida alcança ($E_s$, expansões por partida).
 """)
 code(r'''
@@ -708,43 +805,49 @@ Valores do experimento completo.
 
 | Aspecto | Complexidade teórica | Resultado empírico |
 |---|---|---|
-| **Tempo** | 2-SAT: $O(n + m)$ numa máquina RAM. Esta MT: $\Omega(N^2)$ a $O(N^3)$ (seção 2.6) | $N^{2,25}$ (aleatória), $N^{2,49}$ (principal), $N^{2,67}$ (pior caso; 2,94 com $k$ fixo) |
-| **Crescimento** | polinomial | polinomial, entre quadrático e cúbico; linear e exponencial rejeitados (erros de 93% a 386%) |
-| **Modelo computacional** | MT de fita única: cada acesso à memória é uma varredura | o modelo de custo explica os passos com $R^2 = 0{,}99999$; o tempo em segundos é proporcional aos passos |
-| **Observações** | a teoria dá a faixa, mas não onde cada tipo de instância cai | insatisfatíveis custam de 2 a 10 vezes mais; nenhuma execução interrompida; 100% de concordância com a referência |
+| **Tempo** | 2-SAT: $O(n + m)$ numa máquina RAM. Esta MT: $\Omega(N^2)$ a $O(N^3)$, atingido no pior caso (seção 2.6) | $N^{@EXP_ALE@}$ (aleatória), $N^{@EXP_PRI@}$ (principal), $N^{@EXP_PIOR@}$ (pior caso; @EXP_FIM@ nos 15 maiores tamanhos) |
+| **Crescimento** | polinomial | polinomial, entre quadrático e cúbico; linear e exponencial rejeitados (erros de @ERRO_MIN@ a @ERRO_MAX@) |
+| **Modelo computacional** | MT de fita única: cada acesso à memória é uma varredura | o modelo de custo explica os passos com $R^2 = @R2_V@$; o tempo em segundos é proporcional aos passos |
+| **Observações** | a teoria dá a faixa, mas não onde cada tipo de instância cai | no maior tamanho, insatisfatíveis custam @RAZAO_PRI@ vezes mais (principal) e @RAZAO_PIOR@ vezes (pior caso); nenhuma execução interrompida; 100% de concordância com a referência |
 """)
 
 # ================================================================ 6. Discussão
 md(r"""
 # 6. DISCUSSÃO
 
-**Padrão de crescimento.** Polinomial, entre quadrático e cúbico: $N^{2,25}$ na série aleatória,
-$N^{2,49}$ na principal e $N^{2,67}$ no pior caso (2,94 quando a largura $k$ dos nomes fica fixa). Os
-modelos linear e exponencial foram rejeitados pelos dados.
+**Padrão de crescimento.** Polinomial, entre quadrático e cúbico: $N^{@EXP_ALE@}$ na série aleatória,
+$N^{@EXP_PRI@}$ na principal e $N^{@EXP_PIOR@}$ no pior caso. Os modelos linear e exponencial foram
+rejeitados pelos dados.
 
 **Teoria × prática.** 2-SAT é linear numa RAM, mas a MT precisa de $\Omega(N^2)$ a $O(N^3)$ passos,
-porque cada operação elementar vira varreduras da fita: comparar dois nomes custa $O(kN)$, achar a
-próxima ocorrência disparada custa $O(N)$, e a alcançabilidade é calculada a partir de cada uma das
-$2m$ ocorrências. O modelo de custo derivado da definição formal explica os passos medidos quase
-exatamente. O pior caso fica abaixo de $N^3$ na faixa medida por dois motivos: $k$ cresce com $n$
-(assintoticamente, o pior caso é $\Theta(N^3/\log N)$), e termos de ordem menor ainda pesam.
+porque cada operação elementar vira varreduras da fita: ler a origem e voltar ao marcador custa $O(N)$,
+achar a próxima ocorrência disparada custa $O(N)$, e a alcançabilidade é calculada a partir de cada uma
+das $2m$ ocorrências. O modelo de custo derivado da definição formal explica os passos medidos quase
+exatamente. O expoente do pior caso ajustado à faixa toda (@EXP_PIOR@) fica abaixo de 3 porque, nos
+tamanhos pequenos, o termo quadrático ainda pesa; nos 15 maiores tamanhos o expoente local é @EXP_FIM@,
+praticamente cúbico, e um anel com cláusulas repetidas chega a $T(N) \approx 0{,}18\,N^3$.
 
-**Satisfatíveis × insatisfatíveis.** As instâncias insatisfatíveis custam de 2 a 10 vezes mais: os
-literais condenados alcançam cadeias longas, e a máquina só rejeita depois de testar todas as partidas.
+**Satisfatíveis × insatisfatíveis.** No maior tamanho, as instâncias insatisfatíveis custam @RAZAO_PRI@
+vezes mais na série principal e @RAZAO_PIOR@ vezes no pior caso: os literais condenados alcançam cadeias
+longas e a fase 3 ainda precisa conferir cada um deles.
 
 **Dificuldades encontradas.**
 1. Tarjan e Kosaraju não cabem numa fita, por dependerem de pilha, recursão e acesso direto. A solução
    foi decidir o mesmo critério por marcação, com demonstração de correção.
-2. Comparar nomes distantes na fita: resolvido pela comparação em paralelo, com um bit guardado no estado.
-3. Sub-rotina sem pilha de chamadas: o marcador `#P`/`#Q` virou o endereço de retorno.
-4. $\delta$ com 734 transições: construída por regras, com as tabelas geradas do próprio código.
-5. Tempo de simulação, com dezenas de milhões de passos por execução: laço otimizado, e 18.000
-   execuções em cerca de 1h40.
-6. A série aleatória saiu 98% satisfatível, porque o limiar $m/n = 1$ é assintótico (Bollobás et al.,
+2. Reconhecer o complemento de um literal distante na fita: a letra e o sinal de origem ficam guardados no
+   estado (52 combinações), e uma só varredura compara a letra de cada ocorrência.
+3. Literal positivo não tem célula de sinal: as marcas passaram para o delimitador que o precede.
+4. Sub-rotina sem pilha de chamadas: o marcador `#P`/`#Q` virou o endereço de retorno.
+5. Tamanho exato das palavras: como o `-` muda o tamanho, o gerador fixa o número de literais negados.
+6. $\delta$ com @DELTA@ transições: construída por regras, com as tabelas geradas do próprio código.
+7. Tempo de simulação, com até @MAX_PASSOS@ milhões de passos por execução: laço otimizado, e @EXECS@
+   execuções em cerca de @DURACAO@ minutos.
+8. A série aleatória saiu @PCT_SAT_ALE@ satisfatível, porque o limiar $m/n = 1$ é assintótico (Bollobás et al.,
    2001). A proporção equilibrada foi garantida pela série principal.
 
-**Limitações.** Tamanhos até 465 símbolos, por causa do tempo de simulação; razão $m/n$ fixa; pior caso
-construído, não demonstrado; tempos medidos num único computador.
+**Limitações.** No máximo 26 variáveis (as letras a–z), com tamanhos até @N_MAX@ símbolos; razão $m/n$
+fixa em 1 (e limitada pelas 26 letras); pior caso construído, não demonstrado; tempos medidos num único
+computador.
 """)
 
 # ================================================================ 7. Conclusão
@@ -752,12 +855,12 @@ md(r"""
 # 7. CONCLUSÃO
 
 **Resultados alcançados.**
-- Uma MT de fita única, com 51 estados, 32 símbolos e 734 transições, que decide $L_{2SAT}$, com prova
-  de correção.
+- Uma MT de fita única, com @Q@ estados, @GAMMA@ símbolos de fita e @DELTA@ transições, que decide
+  $L_{2SAT}$ sobre variáveis a–z e negação `-`, com prova de correção.
 - Implementação fiel ao template, com fita infinita, contador de passos e limite de passos.
-- 33 testes e 100% de concordância com algoritmos independentes.
-- 18.000 execuções mostrando crescimento polinomial entre $N^{2,25}$ e $N^{2,67}$, explicado pelo modelo
-  de custo teórico.
+- @TESTES@ testes e 100% de concordância com algoritmos independentes.
+- @EXECS@ execuções mostrando crescimento polinomial entre $N^{@EXP_ALE@}$ e $N^{@EXP_PIOR@}$, explicado
+  pelo modelo de custo teórico.
 
 **Principais aprendizados.**
 1. Decidir o mesmo critério de um algoritmo não é executar o algoritmo: foi preciso provar que o novo

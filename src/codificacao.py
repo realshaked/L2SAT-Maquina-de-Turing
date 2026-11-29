@@ -2,12 +2,13 @@
 codificacao.py — Codificação ⟨φ⟩ de fórmulas 2-FNC como palavras sobre Σ (Etapa 2, Seção 3).
 
 Representação de uma fórmula em Python:
-    Literal  = (nome, positivo)       por exemplo ('10', False) é ¬x_10
+    Literal  = (variável, positivo)   por exemplo ('b', False) é ¬b
     Clausula = (Literal, Literal)
     Formula  = lista de Clausula
 
-Codificação:  ⟨x_u⟩ = '+u',  ⟨¬x_u⟩ = '-u',  ⟨(a ∨ b)⟩ = '(' ⟨a⟩ '|' ⟨b⟩ ')',
-              ⟨C1 ∧ … ∧ Cm⟩ = ⟨C1⟩…⟨Cm⟩   (m ≥ 1).
+Codificação (as variáveis são as letras minúsculas a–z; a negação é o prefixo '-'):
+    ⟨x⟩ = x,  ⟨¬x⟩ = -x,  ⟨(l1 ∨ l2)⟩ = '(' ⟨l1⟩ '|' ⟨l2⟩ ')',
+    ⟨C1 ∧ … ∧ Cm⟩ = ⟨C1⟩…⟨Cm⟩   (m ≥ 1).
 
 IMPORTANTE: as funções deste módulo são utilitários para montar entradas, testes e
 relatórios. A decisão de pertinência a L2SAT é feita exclusivamente pela Máquina
@@ -15,44 +16,34 @@ de Turing (maquina_turing.py), que tem sua própria fase de validação.
 """
 
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+import string
+from typing import Dict, List, Sequence, Tuple
 
 Literal = Tuple[str, bool]
 Clausula = Tuple[Literal, Literal]
 Formula = List[Clausula]
 
-SIGMA = frozenset("()|+-01")
+LETRAS = string.ascii_lowercase                 # as 26 variáveis possíveis: a … z
+SIGMA = frozenset("()|-" + LETRAS)
 
 # Linguagem regular das palavras bem formadas (Etapa 2, Seção 3.4)
-PADRAO_BEM_FORMADA = re.compile(r"(\([+-][01]+\|[+-][01]+\))+")
-_PADRAO_CLAUSULA = re.compile(r"\(([+-])([01]+)\|([+-])([01]+)\)")
-# %% Nomes de variáveis
+PADRAO_BEM_FORMADA = re.compile(r"(\(-?[a-z]\|-?[a-z]\))+")
+_PADRAO_CLAUSULA = re.compile(r"\((-?)([a-z])\|(-?)([a-z])\)")
+# %% Variáveis e conversão
 
 
-# ----------------------------------------------------------------- nomes de variáveis
-def largura_nomes(n: int) -> int:
-    """Número de bits para dar nomes distintos de mesma largura a n variáveis (0 … n−1)."""
-    if n < 1:
-        raise ValueError("É preciso ao menos uma variável.")
-    return max(1, (n - 1).bit_length())
+# ----------------------------------------------------------------- variáveis
+def letra(indice: int) -> str:
+    """Letra da variável de índice 0 … 25 (0 → 'a', 25 → 'z')."""
+    if not 0 <= indice < len(LETRAS):
+        raise ValueError(f"O índice {indice} não corresponde a uma letra a–z (use 0 a {len(LETRAS) - 1}).")
+    return LETRAS[indice]
 
 
-def nome_binario(indice: int, largura: Optional[int] = None) -> str:
-    """Nome binário de uma variável; com `largura`, completa com zeros à esquerda."""
-    if indice < 0:
-        raise ValueError("O índice da variável deve ser não negativo.")
-    nome = format(indice, "b")
-    if largura is not None:
-        if len(nome) > largura:
-            raise ValueError(f"O índice {indice} não cabe em {largura} bits.")
-        nome = nome.zfill(largura)
-    return nome
-
-
-def formula_de_inteiros(clausulas: Sequence[Sequence[int]], largura: Optional[int] = None) -> Formula:
+def formula_de_inteiros(clausulas: Sequence[Sequence[int]]) -> Formula:
     """
     Converte cláusulas no estilo DIMACS (inteiros não nulos; negativo = negação) em Formula.
-    A variável x_i recebe o nome binário de i. Exemplo: [[1, -2], [2, 3]] → (x1 ∨ ¬x2) ∧ (x2 ∨ x3).
+    A variável x_i (i = 1 … 26) é a i-ésima letra. Exemplo: [[1, -2], [2, 3]] → (a ∨ ¬b) ∧ (b ∨ c).
     """
     formula: Formula = []
     for c in clausulas:
@@ -62,7 +53,7 @@ def formula_de_inteiros(clausulas: Sequence[Sequence[int]], largura: Optional[in
         for v in c:
             if v == 0:
                 raise ValueError("O literal 0 não é permitido (use inteiros não nulos).")
-            lits.append((nome_binario(abs(v), largura), v > 0))
+            lits.append((letra(abs(v) - 1), v > 0))
         formula.append((lits[0], lits[1]))
     return formula
 # %% Codificar, decodificar e validar
@@ -71,9 +62,9 @@ def formula_de_inteiros(clausulas: Sequence[Sequence[int]], largura: Optional[in
 # ----------------------------------------------------------------- codificar / decodificar
 def codificar_literal(lit: Literal) -> str:
     nome, positivo = lit
-    if not nome or set(nome) - {"0", "1"}:
-        raise ValueError(f"Nome de variável inválido: {nome!r} (deve ser binário e não vazio).")
-    return ("+" if positivo else "-") + nome
+    if len(nome) != 1 or nome not in LETRAS:
+        raise ValueError(f"Variável inválida: {nome!r} (deve ser uma letra minúscula a–z).")
+    return nome if positivo else "-" + nome
 
 
 def codificar(formula: Formula) -> str:
@@ -93,24 +84,25 @@ def decodificar(palavra: str) -> Formula:
     ok, motivo = validar_entrada(palavra)
     if not ok:
         raise ValueError(motivo)
-    return [((n1, s1 == "+"), (n2, s2 == "+")) for s1, n1, s2, n2 in _PADRAO_CLAUSULA.findall(palavra)]
+    return [((n1, s1 == ""), (n2, s2 == "")) for s1, n1, s2, n2 in _PADRAO_CLAUSULA.findall(palavra)]
 
 
 _ESPERADO = {
     0: "'(' no início de uma cláusula",
-    1: "o sinal ('+' ou '-') do 1º literal",
-    2: "o primeiro bit do nome do 1º literal",
-    3: "um bit ou '|' depois do nome do 1º literal",
-    4: "o sinal ('+' ou '-') do 2º literal",
-    5: "o primeiro bit do nome do 2º literal",
-    6: "um bit ou ')' depois do nome do 2º literal",
+    1: "o 1º literal ('-' ou uma letra a–z)",
+    2: "a letra do 1º literal (depois do '-')",
+    3: "'|' depois do 1º literal",
+    4: "o 2º literal ('-' ou uma letra a–z)",
+    5: "a letra do 2º literal (depois do '-')",
+    6: "')' depois do 2º literal",
     7: "'(' de uma nova cláusula ou o fim da palavra",
 }
-_TRANSICOES = {
-    (0, "("): 1, (1, "+"): 2, (1, "-"): 2, (2, "0"): 3, (2, "1"): 3, (3, "0"): 3, (3, "1"): 3,
-    (3, "|"): 4, (4, "+"): 5, (4, "-"): 5, (5, "0"): 6, (5, "1"): 6, (6, "0"): 6, (6, "1"): 6,
-    (6, ")"): 7, (7, "("): 1,
-}
+_TRANSICOES = {(0, "("): 1, (1, "-"): 2, (3, "|"): 4, (4, "-"): 5, (6, ")"): 7, (7, "("): 1}
+for _x in LETRAS:
+    _TRANSICOES[(1, _x)] = 3
+    _TRANSICOES[(2, _x)] = 3
+    _TRANSICOES[(4, _x)] = 6
+    _TRANSICOES[(5, _x)] = 6
 
 
 def validar_entrada(palavra: str) -> Tuple[bool, str]:
@@ -136,7 +128,7 @@ def validar_entrada(palavra: str) -> Tuple[bool, str]:
 
 # ----------------------------------------------------------------- consultas e exibição
 def variaveis(formula: Formula) -> List[str]:
-    """Nomes das variáveis da fórmula, em ordem de primeira ocorrência."""
+    """Variáveis da fórmula, em ordem de primeira ocorrência."""
     vistos: Dict[str, None] = {}
     for clausula in formula:
         for nome, _ in clausula:
@@ -145,29 +137,23 @@ def variaveis(formula: Formula) -> List[str]:
 
 
 def avaliar(formula: Formula, atribuicao: Dict[str, bool]) -> bool:
-    """Valor da fórmula sob uma atribuição {nome: valor}."""
+    """Valor da fórmula sob uma atribuição {variável: valor}."""
     return all(any(atribuicao[nome] == positivo for nome, positivo in c) for c in formula)
 
 
-def tamanho_palavra(m: int, k: int) -> int:
-    """|⟨φ⟩| para m cláusulas cujos nomes têm todos k bits: m(2k + 5)."""
-    return m * (2 * k + 5)
+def contar_negativos(formula: Formula) -> int:
+    """Número de literais negados (cada um custa um símbolo '-' a mais na palavra)."""
+    return sum(1 for c in formula for _, positivo in c if not positivo)
+
+
+def tamanho_palavra(m: int, negativos: int) -> int:
+    """|⟨φ⟩| para m cláusulas com `negativos` literais negados: 6m + negativos."""
+    return 5 * m + negativos
 
 
 def formula_para_texto(formula: Formula) -> str:
-    """
-    Fórmula em notação lógica, por exemplo '(x1 ∨ ¬x2) ∧ (x2 ∨ x3)'.
-    Usa o valor numérico do nome quando isso não gera ambiguidade (nomes de mesma largura
-    ou sem zeros à esquerda); caso contrário, mostra o nome binário: x[01].
-    """
-    nomes = variaveis(formula)
-    numericos = {int(n, 2) for n in nomes}
-    mesma_largura = len({len(n) for n in nomes}) == 1
-    sem_zero_esquerda = all(n == "0" or not n.startswith("0") for n in nomes)
-    usar_numero = len(numericos) == len(nomes) and (mesma_largura or sem_zero_esquerda)
-
+    """Fórmula em notação lógica, por exemplo '(a ∨ ¬b) ∧ (b ∨ c)'."""
     def lit(nome: str, positivo: bool) -> str:
-        v = f"x{int(nome, 2)}" if usar_numero else f"x[{nome}]"
-        return v if positivo else "¬" + v
+        return nome if positivo else "¬" + nome
 
     return " ∧ ".join(f"({lit(*a)} ∨ {lit(*b)})" for a, b in formula)

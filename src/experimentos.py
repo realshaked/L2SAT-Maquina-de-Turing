@@ -4,9 +4,10 @@ experimentos.py — Análise empírica da complexidade de tempo da MT de L2SAT (
 Desenho experimental
 --------------------
 * Uma SÉRIE é um tipo de instância (uma ou mais famílias do gerador).
-* Para cada série há 30 TAMANHOS: m = 2, 3, …, 31 cláusulas e n = m variáveis, com
-  nomes de largura fixa k = ⌈log2 n⌉. Assim, |w| = m(2k + 5) é o mesmo para todas
-  as instâncias de um tamanho (o enunciado pede "tamanhos de palavra").
+* Para cada série há 30 TAMANHOS: m = 2, 3, …, 31 cláusulas e n = min(m, 26) variáveis
+  (as variáveis são as letras a–z). Cada fórmula tem exatamente t = m literais negados
+  (metade dos 2m literais), de modo que |w| = 5m + t = 6m é o mesmo para todas as
+  instâncias de um tamanho (o enunciado pede "tamanhos de palavra").
 * Para cada tamanho, 20 INSTÂNCIAS independentes (sementes distintas).
 * Cada instância é EXECUTADA 10 vezes.
 
@@ -32,8 +33,8 @@ from datetime import datetime
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from algoritmo_referencia import resolver_2sat
-from codificacao import decodificar, largura_nomes, tamanho_palavra
-from gerador_instancias import gerar_instancia
+from codificacao import decodificar, tamanho_palavra
+from gerador_instancias import MAX_VARIAVEIS, gerar_instancia
 from maquina_turing import ACEITA, INTERROMPIDA, TuringMachine
 # %% Séries e tamanhos
 
@@ -53,14 +54,19 @@ class Serie:
     semente: int = 0
 
     def tamanhos(self) -> List[Tuple[int, int]]:
-        """Lista de (n, m), com n = m (razão cláusulas/variáveis igual a 1)."""
-        return [(m, m) for m in range(self.m_min, self.m_max + 1)]
+        """Lista de (n, m), com n = m (razão cláusulas/variáveis igual a 1) até o limite de 26 letras."""
+        return [(min(m, MAX_VARIAVEIS), m) for m in range(self.m_min, self.m_max + 1)]
+
+
+def negativos_do_tamanho(m: int) -> int:
+    """Literais negados em toda fórmula de m cláusulas: metade dos 2m literais."""
+    return m
 
 
 SERIES_PADRAO: Tuple[Serie, ...] = (
     Serie("principal", "metade satisfatíveis (atribuição plantada), metade insatisfatíveis (núcleo construído)",
           ("satisfativel", "insatisfativel"), semente=1),
-    Serie("aleatoria", "2-SAT aleatório uniforme com m/n = 1 (região de transição de fase)",
+    Serie("aleatoria", "2-SAT aleatório uniforme com m/n = 1 (região de transição de fase) até 26 variáveis",
           ("aleatoria",), semente=2),
     Serie("pior_caso", "cadeias longas de implicação (metade satisfatíveis, metade insatisfatíveis)",
           ("cadeia_sat", "cadeia_insat"), semente=3),
@@ -72,25 +78,28 @@ def semente_instancia(serie: Serie, m: int, i: int) -> int:
     return serie.semente * 1_000_000 + m * 1_000 + i
 
 
-def limite_teorico(N: int, m: int, k: int) -> int:
+def limite_teorico(N: int, m: int) -> int:
     """
     Limite de passos usado nos experimentos: o dobro de uma cota superior para o custo
     da máquina (Etapa 3, Seção 5), com no máximo 2m expansões por partida:
-      fase 1: 2N + 2; cada sub-rotina: (3k + 8)N + 4m(k + 2) (varreduras + desvios);
-      cada partida: (2m + 1) sub-rotinas + (2m + 5) varreduras; fase 3: 2m conferências.
+      fase 1: 2N + 2;
+      cada sub-rotina: 3N + 8m + 7 (ler e levar a origem ao marcador, varrer, voltar; 4 passos
+        a mais por ocorrência disparada, no máximo 2m delas);
+      cada partida: (2m + 1) sub-rotinas + 2m expansões × (2N + 4) de busca + 6N + 8 de encerramento;
+      fase 3: 2m conferências, cada uma com uma sub-rotina e 4N + 4 passos de varredura.
     Nenhuma execução correta pode alcançá-lo; se alcançar, é registrada como INTERROMPIDA.
     """
-    sub = (3 * k + 8) * N + 4 * m * (k + 2)
-    partidas = 2 * m * ((2 * m + 1) * sub + (2 * m + 5) * N)
-    fase3 = 2 * m * (sub + 3 * N)
-    return 2 * (partidas + fase3 + 2 * N + 2)
+    sub = 3 * N + 8 * m + 7
+    partidas = 2 * m * ((2 * m + 1) * sub + 2 * m * (2 * N + 4) + 6 * N + 8)
+    fase3 = 2 * m * (sub + 4 * N + 4)
+    return 2 * (partidas + fase3 + 4 * N + 5)
 # %% Medição
 
 
 # ---------------------------------------------------------------------------
 # Medição
 # ---------------------------------------------------------------------------
-CAMPOS = ["serie", "familia", "tamanho", "n", "m", "k", "instancia", "semente", "execucao",
+CAMPOS = ["serie", "familia", "tamanho", "n", "m", "negativos", "instancia", "semente", "execucao",
           "passos", "tempo_s", "resultado", "status", "satisfativel_ref", "concorda", "limite_passos"]
 
 
@@ -106,27 +115,27 @@ def executar_serie(serie: Serie, progresso: Optional[Callable[[str], None]] = pr
     """Executa todas as instâncias e repetições de uma série; uma linha por execução."""
     linhas: List[dict] = []
     for n, m in serie.tamanhos():
-        k = largura_nomes(n)
-        N = tamanho_palavra(m, k)
-        limite = limite_teorico(N, m, k)
+        t = negativos_do_tamanho(m)
+        N = tamanho_palavra(m, t)
+        limite = limite_teorico(N, m)
         inicio_tamanho = time.perf_counter()
         for i in range(serie.instancias):
             familia = serie.familias[i % len(serie.familias)]
             semente = semente_instancia(serie, m, i)
-            inst = gerar_instancia(familia, n, m, semente)
+            inst = gerar_instancia(familia, n, m, semente, negativos=t)
             sat_ref = resolver_2sat(decodificar(inst.palavra))[0]   # só para conferência
             for e in range(serie.execucoes):
                 passos, tempo, status = medir_execucao(inst.palavra, limite)
                 aceita = status == ACEITA
                 linhas.append({
-                    "serie": serie.nome, "familia": familia, "tamanho": inst.tamanho, "n": n, "m": m, "k": k,
+                    "serie": serie.nome, "familia": familia, "tamanho": inst.tamanho, "n": n, "m": m, "negativos": t,
                     "instancia": i, "semente": semente, "execucao": e + 1, "passos": passos,
                     "tempo_s": round(tempo, 9), "resultado": "ACEITA" if aceita else "REJEITA", "status": status,
                     "satisfativel_ref": sat_ref, "concorda": status != INTERROMPIDA and aceita == sat_ref,
                     "limite_passos": limite,
                 })
         if progresso:
-            progresso(f"[{serie.nome}] |w| = {N:4d} (m = n = {m:2d}): "
+            progresso(f"[{serie.nome}] |w| = {N:4d} (m = {m:2d}, n = {n:2d}): "
                       f"{serie.instancias} instâncias × {serie.execucoes} execuções em "
                       f"{time.perf_counter() - inicio_tamanho:6.1f} s")
     return linhas
@@ -201,7 +210,7 @@ def _ordenar_series(df):
 def por_instancia(df):
     """Uma linha por instância: passos (únicos se determinístico) e mediana do tempo das execuções."""
     df = _ordenar_series(df)
-    g = df.groupby(["serie", "tamanho", "n", "m", "k", "instancia", "semente", "familia", "satisfativel_ref"],
+    g = df.groupby(["serie", "tamanho", "n", "m", "negativos", "instancia", "semente", "familia", "satisfativel_ref"],
                    as_index=False, observed=True)
     return g.agg(passos=("passos", "first"), passos_distintos=("passos", "nunique"),
                  tempo_mediana_s=("tempo_s", "median"), execucoes=("execucao", "count"),
@@ -213,7 +222,7 @@ def por_instancia(df):
 def resumo_por_tamanho(df):
     """Estatísticas por (série, tamanho): média, desvio padrão e IC 95% dos passos; tempo; proporção SAT."""
     inst = por_instancia(df)
-    g = inst.groupby(["serie", "tamanho", "n", "m", "k"], as_index=False, observed=True)
+    g = inst.groupby(["serie", "tamanho", "n", "m"], as_index=False, observed=True)
     r = g.agg(instancias=("instancia", "count"), execucoes_por_instancia=("execucoes", "min"),
               passos_media=("passos", "mean"), passos_dp=("passos", "std"),
               passos_min=("passos", "min"), passos_max=("passos", "max"),
@@ -289,7 +298,7 @@ def contar_trabalho(palavra: str) -> Dict[str, int]:
                    partida s (Lema 4 da Etapa 2: o ponto fixo da propagação);
       conferencias = chamadas da sub-rotina na fase 3 (para na primeira contradição);
       chamadas   = partidas + expansoes + conferencias (chamadas da sub-rotina c_*).
-    Serve para testar o modelo de custo T ≈ chamadas × (α·k + β)·N contra os passos medidos.
+    Serve para testar o modelo de custo T ≈ (α·partidas + β·expansões + γ·conferências)·N contra os passos medidos.
     """
     formula = decodificar(palavra)
     lits = [lit for clausula in formula for lit in clausula]          # ocorrência o; parceira = o ^ 1
@@ -326,7 +335,7 @@ def contar_trabalho(palavra: str) -> Dict[str, int]:
 def trabalho_por_instancia(inst):
     """Acrescenta a por_instancia() as contagens de contar_trabalho (regenerando cada instância pela semente)."""
     from gerador_instancias import gerar_instancia as gerar
-    linhas = [contar_trabalho(gerar(r.familia, int(r.n), int(r.m), int(r.semente)).palavra)
+    linhas = [contar_trabalho(gerar(r.familia, int(r.n), int(r.m), int(r.semente), int(r.negativos)).palavra)
               for r in inst.itertuples()]
     inst = inst.copy()
     for chave in ("partidas", "expansoes", "conferencias", "chamadas"):
@@ -337,17 +346,18 @@ def trabalho_por_instancia(inst):
 def ajustar_modelo_custo(inst) -> Dict[str, float]:
     """
     Ajusta, por mínimos quadrados sem intercepto, o modelo de custo da Etapa 3:
-        passos − (2N + 2) ≈ α·(chamadas·k·N) + β·(chamadas·N) + γ·(partidas·N)
-    (α: varreduras por bit do nome; β: varreduras fixas por chamada; γ: varreduras de
-    encerramento de cada partida). Retorna os coeficientes, o R² e o erro relativo mediano.
+        passos − (2N + 2) ≈ α·(partidas·N) + β·(expansões·N) + γ·(conferências·N)
+    (α: varreduras de cada partida, que inclui sua sub-rotina e o encerramento; β: varreduras de
+    cada expansão, que inclui a busca da disparada e a sub-rotina; γ: varreduras de cada
+    conferência da fase 3). Retorna os coeficientes, o R² e o erro relativo mediano.
     """
     import numpy as np
     N = inst["tamanho"].to_numpy(float)
-    k = inst["k"].to_numpy(float)
-    C = inst["chamadas"].to_numpy(float)
     P = inst["partidas"].to_numpy(float)
+    E = inst["expansoes"].to_numpy(float)
+    Q = inst["conferencias"].to_numpy(float)
     y = inst["passos"].to_numpy(float) - (2 * N + 2)
-    X = np.column_stack([C * k * N, C * N, P * N])
+    X = np.column_stack([P * N, E * N, Q * N])
     coef, *_ = np.linalg.lstsq(X, y, rcond=None)
     pred = X @ coef
     r2 = 1 - float(((y - pred) ** 2).sum()) / float(((y - y.mean()) ** 2).sum())
@@ -380,7 +390,7 @@ def tabela_ajustes(resumo) -> "object":
 # ---------------------------------------------------------------------------
 # Paleta de referência (três primeiras cores categóricas, validadas para todos os pares)
 CORES = {"principal": "#2a78d6", "aleatoria": "#eb6834", "pior_caso": "#1baf7a"}
-NOMES = {"principal": "principal (50% SAT)", "aleatoria": "aleatória (m/n = 1)", "pior_caso": "pior caso (cadeias)"}
+NOMES = {"principal": "principal (50% SAT)", "aleatoria": "aleatória (m/n ≈ 1)", "pior_caso": "pior caso (cadeias)"}
 TINTA, TINTA_2, TINTA_MUDA, GRADE, EIXO, FUNDO = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7", "#fcfcfb"
 REFERENCIAS = {"linear": ("c·N", (0, (1, 2))), "quadratico": ("c·N²", (0, (4, 2))), "cubico": ("c·N³", (0, (8, 2, 2, 2))),
                "exponencial": ("a·eᵇᴺ", (0, (2, 1)))}
@@ -530,7 +540,7 @@ def grafico_modelo_custo(inst, caminho: Optional[str] = None):
     _eixo_log(ax, "y", _MARCAS_PASSOS, _fmt_passos)
     ax.set_xlim(*lim)
     ax.set_ylim(*lim)
-    ax.set_xlabel("passos previstos: chamadas × (α·k + β)·N + γ·partidas·N + 2N + 2")
+    ax.set_xlabel("passos previstos: (α·partidas + β·expansões + γ·conferências)·N + 2N + 2")
     ax.set_ylabel("passos medidos")
     ax.legend(loc="upper left", fontsize=8)
     ax.set_title(f"Gráfico 4 — Modelo de custo × medição (R² = {_dec(fit['r2'], 4)}, "
@@ -550,7 +560,7 @@ def mecanismo_por_serie(inst):
     import pandas as pd
     linhas = []
     for s, g in inst.groupby("serie", observed=True, sort=False):
-        t = g.groupby("m").agg(N=("tamanho", "first"), k=("k", "first"), C=("chamadas", "mean"),
+        t = g.groupby("m").agg(N=("tamanho", "first"), C=("chamadas", "mean"),
                                E=("expansoes", "mean"), P=("partidas", "first"), T=("passos", "mean"))
         m = t.index.to_numpy(float)
         e_por_partida = (t["E"] / t["P"]).to_numpy(float)
@@ -569,13 +579,12 @@ def mecanismo_por_serie(inst):
 def expoente_aparente_do_modelo(resumo, fit: Dict[str, float], e_por_partida) -> float:
     """
     Expoente que o modelo de custo produziria na MESMA faixa de tamanhos se cada partida
-    expandisse e_por_partida(m) ocorrências: T(N) = C·(α·k + β)·N + γ·2m·N, C = 2m(1 + e(m)).
+    expandisse e_por_partida(m) ocorrências: T(N) = (α·2m + β·2m·e(m))·N + 2N + 2.
     """
     import numpy as np
     g = resumo.drop_duplicates("m").sort_values("m")
-    m, k, N = (g[c].to_numpy(float) for c in ("m", "k", "tamanho"))
-    C = 2 * m * (1 + e_por_partida(m))
-    T = C * (fit["alfa"] * k + fit["beta"]) * N + fit["gama"] * 2 * m * N + 2 * N + 2
+    m, N = (g[c].to_numpy(float) for c in ("m", "tamanho"))
+    T = (fit["alfa"] * 2 * m + fit["beta"] * 2 * m * e_por_partida(m)) * N + 2 * N + 2
     return float(np.polyfit(np.log(N), np.log(T), 1)[0])
 
 

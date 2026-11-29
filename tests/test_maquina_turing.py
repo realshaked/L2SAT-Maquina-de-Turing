@@ -43,68 +43,70 @@ Caso = namedtuple("Caso", "id categoria entrada formula esperado status justific
 
 CASOS = [
     # ---------------- Aceitação ----------------
-    Caso("A1", "aceitação", "(+1|+1)", "(x1 ∨ x1)", "ACEITA", ACEITA,
-         "Fórmula simples: cláusula unitária x1, satisfeita por x1 = 1."),
-    Caso("A2", "aceitação", "(+1|+10)(-1|+11)(-10|-11)", "φ1 da Etapa 2", "ACEITA", ACEITA,
-         "Várias cláusulas: x1 = 1, x2 = 0, x3 = 1 satisfaz todas."),
-    Caso("A3", "aceitação", "(+1|+10)(+1|-10)(-10|+11)(+11|+1)", "(x1∨x2)(x1∨¬x2)(¬x2∨x3)(x3∨x1)", "ACEITA",
-         ACEITA, "Variáveis repetidas (x1 em três cláusulas): x1 = 1 e x2 = 0 satisfazem."),
-    Caso("A4", "aceitação", "(+1|-10)(-1|+10)", "(x1 ∨ ¬x2) ∧ (¬x1 ∨ x2)", "ACEITA", ACEITA,
-         "Literais positivos e negativos: x1 ↔ x2; basta x1 = x2."),
-    Caso("A5", "aceitação", "(-1|-10)(-10|-11)(-11|-1)", "só literais negativos", "ACEITA", ACEITA,
+    Caso("A1", "aceitação", "(a|a)", "(a ∨ a)", "ACEITA", ACEITA,
+         "Fórmula simples: cláusula unitária a, satisfeita por a = 1."),
+    Caso("A2", "aceitação", "(a|b)(-a|c)(-b|-c)", "φ1 da Etapa 2", "ACEITA", ACEITA,
+         "Várias cláusulas: a = 1, b = 0, c = 1 satisfaz todas."),
+    Caso("A3", "aceitação", "(a|b)(a|-b)(-b|c)(c|a)", "(a∨b)(a∨¬b)(¬b∨c)(c∨a)", "ACEITA",
+         ACEITA, "Variáveis repetidas (a em três cláusulas): a = 1 e b = 0 satisfazem."),
+    Caso("A4", "aceitação", "(a|-b)(-a|b)", "(a ∨ ¬b) ∧ (¬a ∨ b)", "ACEITA", ACEITA,
+         "Literais positivos e negativos: a ↔ b; basta a = b."),
+    Caso("A5", "aceitação", "(-a|-b)(-b|-c)(-c|-a)", "só literais negativos", "ACEITA", ACEITA,
          "Todas as variáveis falsas satisfazem as três cláusulas."),
-    Caso("A6", "aceitação", "(+1|-1)", "(x1 ∨ ¬x1)", "ACEITA", ACEITA,
-         "Tautologia: verdadeira para qualquer valor de x1."),
-    Caso("A7", "aceitação", "(-1|+10)(-10|+11)(-11|+100)(-100|+1)", "anel x1→x2→x3→x4→x1", "ACEITA", ACEITA,
+    Caso("A6", "aceitação", "(a|-a)", "(a ∨ ¬a)", "ACEITA", ACEITA,
+         "Tautologia: verdadeira para qualquer valor de a."),
+    Caso("A7", "aceitação", "(-a|b)(-b|c)(-c|d)(-d|a)", "anel a→b→c→d→a", "ACEITA", ACEITA,
          "Cadeia longa sem contradição: todas verdadeiras (ou todas falsas) satisfazem."),
-    Caso("A8", "aceitação", "(+01|+01)(-1|-1)", "x[01] ∧ ¬x[1]", "ACEITA", ACEITA,
-         "Nomes '01' e '1' são variáveis distintas (convenção da Etapa 2)."),
-    Caso("A9", "aceitação", "(+0|-0)", "(x0 ∨ ¬x0)", "ACEITA", ACEITA,
-         "O nome '0' é válido."),
+    Caso("A8", "aceitação", "(a|a)(-b|-b)", "a ∧ ¬b", "ACEITA", ACEITA,
+         "Variáveis diferentes com cláusulas unitárias: a = 1 e b = 0."),
+    Caso("A9", "aceitação", "(z|-z)", "(z ∨ ¬z)", "ACEITA", ACEITA,
+         "A última letra do alfabeto, z, também é variável válida."),
     # ---------------- Rejeição (bem formadas, insatisfatíveis) ----------------
-    Caso("R1", "rejeição", "(+1|+1)(-1|-1)", "x1 ∧ ¬x1", "REJEITA", REJEITA,
-         "Insatisfatível: exige x1 = 1 e x1 = 0."),
-    Caso("R2", "rejeição", "(+1|+10)(+1|-10)(-1|+10)(-1|-10)", "φ4 da Etapa 2", "REJEITA", REJEITA,
-         "Contradição envolvendo variáveis: cada atribuição de (x1, x2) falsifica uma cláusula."),
-    Caso("R3", "rejeição", "(+1|+10)(-1|+11)(-10|+11)(-11|+100)(-100|-11)", "φ5 da Etapa 2", "REJEITA",
-         REJEITA, "Implicações contraditórias: x3 → x4 → ¬x3 e ¬x3 → ¬x1 → x2 → x3."),
-    Caso("R4", "rejeição", "(-1|+10)(-10|+11)(-11|-1)(+1|+100)(-100|+1)", "x1⇝¬x1 e ¬x1⇝x1 por cadeias",
-         "REJEITA", REJEITA, "x1 → x2 → x3 → ¬x1 e ¬x1 → x4 → x1: x1 e ¬x1 na mesma SCC."),
-    Caso("R5", "rejeição", "(+1|+1)(-1|+10)(-10|-1)", "x1 ∧ (x1→x2) ∧ (x2→¬x1)", "REJEITA", REJEITA,
-         "Contradição por propagação: x1 força x2, que força ¬x1."),
-    Caso("R6", "rejeição", "(+01|+01)(-01|-01)", "x[01] ∧ ¬x[01]", "REJEITA", REJEITA,
-         "Mesma contradição de R1 com nome de dois bits."),
+    Caso("R1", "rejeição", "(a|a)(-a|-a)", "a ∧ ¬a", "REJEITA", REJEITA,
+         "Insatisfatível: exige a = 1 e a = 0."),
+    Caso("R2", "rejeição", "(a|b)(a|-b)(-a|b)(-a|-b)", "φ4 da Etapa 2", "REJEITA", REJEITA,
+         "Contradição envolvendo variáveis: cada atribuição de (a, b) falsifica uma cláusula."),
+    Caso("R3", "rejeição", "(a|b)(-a|c)(-b|c)(-c|d)(-d|-c)", "φ5 da Etapa 2", "REJEITA",
+         REJEITA, "Implicações contraditórias: c → d → ¬c e ¬c → ¬a → b → c."),
+    Caso("R4", "rejeição", "(-a|b)(-b|c)(-c|-a)(a|d)(-d|a)", "a⇝¬a e ¬a⇝a por cadeias",
+         "REJEITA", REJEITA, "a → b → c → ¬a e ¬a → d → a: a e ¬a na mesma SCC."),
+    Caso("R5", "rejeição", "(a|a)(-a|b)(-b|-a)", "a ∧ (a→b) ∧ (b→¬a)", "REJEITA", REJEITA,
+         "Contradição por propagação: a força b, que força ¬a."),
+    Caso("R6", "rejeição", "(z|z)(-z|-z)", "z ∧ ¬z", "REJEITA", REJEITA,
+         "Mesma contradição de R1 com a letra z."),
     # ---------------- Entradas inválidas ----------------
-    Caso("I1", "inválida", "(+2|-1)", "—", "REJEITA", SEM_TRANSICAO,
+    Caso("I1", "inválida", "(2|-a)", "—", "REJEITA", SEM_TRANSICAO,
          "Símbolo não permitido: '2' ∉ Σ; a fase 1 não tem transição para ele."),
-    Caso("I2", "inválida", "(+1|-10)&(+1|+1)", "—", "REJEITA", SEM_TRANSICAO,
+    Caso("I2", "inválida", "(a|-b)&(a|a)", "—", "REJEITA", SEM_TRANSICAO,
          "Símbolo não permitido: '&' ∉ Σ (a conjunção é implícita)."),
-    Caso("I3", "inválida", "(+1|-10", "—", "REJEITA", REJEITA,
+    Caso("I3", "inválida", "(a|-b", "—", "REJEITA", REJEITA,
          "Codificação incompleta: a cláusula não é fechada (v6 lê B)."),
-    Caso("I4", "inválida", "(+1|-10)(", "—", "REJEITA", REJEITA,
+    Caso("I4", "inválida", "(a|-b)(", "—", "REJEITA", REJEITA,
          "Codificação incompleta: cláusula iniciada e não concluída (v1 lê B)."),
-    Caso("I5", "inválida", "+1|-10)", "—", "REJEITA", REJEITA,
-         "Malformada: não começa com '(' (q0 lê '+')."),
-    Caso("I6", "inválida", "(+1)", "—", "REJEITA", REJEITA,
+    Caso("I5", "inválida", "a|-b)", "—", "REJEITA", REJEITA,
+         "Malformada: não começa com '(' (q0 lê 'a')."),
+    Caso("I6", "inválida", "(a)", "—", "REJEITA", REJEITA,
          "Quantidade incorreta de literais: apenas um (v3 lê ')')."),
-    Caso("I7", "inválida", "(+1|-10|+11)", "—", "REJEITA", REJEITA,
+    Caso("I7", "inválida", "(a|-b|c)", "—", "REJEITA", REJEITA,
          "Quantidade incorreta de literais: três (v6 lê '|')."),
     Caso("I8", "inválida", "()", "—", "REJEITA", REJEITA,
          "Quantidade incorreta de literais: cláusula vazia (v1 lê ')')."),
-    Caso("I9", "inválida", "(1|-10)", "—", "REJEITA", REJEITA,
-         "Malformada: literal sem sinal (v1 lê '1')."),
-    Caso("I10", "inválida", "(+|-1)", "—", "REJEITA", REJEITA,
-         "Malformada: nome de variável vazio (v2 lê '|')."),
-    Caso("I11", "inválida", "(--1|+1)", "—", "REJEITA", REJEITA,
-         "Malformada: sinal duplicado (v2 lê '-')."),
-    Caso("I12", "inválida", "(+1|-10))", "—", "REJEITA", REJEITA,
+    Caso("I9", "inválida", "(ab|c)", "—", "REJEITA", REJEITA,
+         "Malformada: nome de variável com duas letras; cada variável é uma única letra (v3 lê 'b')."),
+    Caso("I10", "inválida", "(-|a)", "—", "REJEITA", REJEITA,
+         "Malformada: negação sem variável (v2 lê '|')."),
+    Caso("I11", "inválida", "(--a|b)", "—", "REJEITA", REJEITA,
+         "Malformada: negação duplicada (v2 lê '-')."),
+    Caso("I12", "inválida", "(a|-b))", "—", "REJEITA", REJEITA,
          "Malformada: ')' excedente (v7 lê ')')."),
     Caso("I13", "inválida", "", "ε", "REJEITA", REJEITA,
          "Entrada vazia: pela convenção adotada, ε ∉ L2SAT (m ≥ 1); q0 lê B."),
-    Caso("I14", "inválida", "(+1|-1 0)", "—", "REJEITA", SEM_TRANSICAO,
+    Caso("I14", "inválida", "(a|-b )", "—", "REJEITA", SEM_TRANSICAO,
          "Símbolo não permitido: o espaço ∉ Σ."),
-    Caso("I15", "inválida", "(+1|+1)_(-1|-1)", "—", "ValueError", None,
+    Caso("I15", "inválida", "(a|a)_(-a|-a)", "—", "ValueError", None,
          "O branco B não pode fazer parte da entrada: o construtor recusa a palavra."),
+    Caso("I16", "inválida", "(A|b)", "—", "REJEITA", SEM_TRANSICAO,
+         "Símbolo não permitido: letra maiúscula ∉ Σ (as variáveis são só a–z)."),
 ]
 
 
@@ -165,10 +167,10 @@ class TestCasos(unittest.TestCase):
                     self.assertEqual(satisfativel_forca_bruta(decodificar(c.entrada)), c.esperado == "ACEITA")
 
     def test_interpretacao_distingue_malformada_de_insatisfativel(self):
-        self.assertIn("malformada", executar_palavra("(+1)").motivo)
-        self.assertIn("insatisfatível", executar_palavra("(+1|+1)(-1|-1)").motivo)
-        self.assertIn("fora de Σ", executar_palavra("(+2|+1)").motivo)
-        self.assertIn("satisfatível", executar_palavra("(+1|+1)").motivo)
+        self.assertIn("malformada", executar_palavra("(a)").motivo)
+        self.assertIn("insatisfatível", executar_palavra("(a|a)(-a|-a)").motivo)
+        self.assertIn("fora de Σ", executar_palavra("(2|a)").motivo)
+        self.assertIn("satisfatível", executar_palavra("(a|a)").motivo)
 # %% Testes da definição formal
 
 
@@ -180,8 +182,8 @@ class TestDefinicaoFormal(unittest.TestCase):
         self.assertEqual(definicao.verificar_estrutura(), [])
 
     def test_componentes(self):
-        self.assertEqual(len(definicao.Q), 51)
-        self.assertEqual(set(definicao.SIGMA), set("()|+-01"))
+        self.assertEqual(len(definicao.Q), 313)
+        self.assertEqual(set(definicao.SIGMA), set("()|-abcdefghijklmnopqrstuvwxyz"))
         self.assertTrue(set(definicao.SIGMA) < set(definicao.GAMMA))
         self.assertNotIn(definicao.BRANCO, definicao.SIGMA)
         self.assertEqual(definicao.F, frozenset({"q_aceita"}))
@@ -243,13 +245,13 @@ class TestSimulador(unittest.TestCase):
     def test_assinatura_do_template(self):
         params = inspect.signature(TuringMachine.execute).parameters
         self.assertEqual(params["step_limit"].default, 300000)
-        aceita, passos, fita = TuringMachine("(+1|+1)").execute()
+        aceita, passos, fita = TuringMachine("(a|a)").execute()
         self.assertIsInstance(aceita, bool)
         self.assertIsInstance(passos, int)
         self.assertIsInstance(fita, list)
 
     def test_step_conta_um_passo_por_transicao(self):
-        mt = TuringMachine("(+1|-1)")
+        mt = TuringMachine("(a|-a)")
         anterior = mt.steps
         while mt.step():
             self.assertEqual(mt.steps, anterior + 1)
@@ -265,7 +267,7 @@ class TestSimulador(unittest.TestCase):
             if rng.random() < 0.8:
                 w = gerar_instancia(rng.choice(FAMILIAS), rng.randint(1, 6), rng.randint(2, 7), t).palavra
             else:
-                w = "".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 12)))
+                w = "".join(rng.choice("()|-ab") for _ in range(rng.randint(0, 12)))
             with self.subTest(entrada=w):
                 a = TuringMachine(w)
                 ra = a.execute(10**7)
@@ -277,7 +279,7 @@ class TestSimulador(unittest.TestCase):
 
     def test_fase1_custa_2n_mais_2_passos(self):
         """Na entrada bem formada, a validação leva exatamente 2|w| + 2 passos até p_busca_teste."""
-        for w in ["(+1|+1)", "(+1|-10)(+10|+1)", gerar_instancia("aleatoria", 8, 6, 1).palavra]:
+        for w in ["(a|a)", "(a|-b)(b|c)", gerar_instancia("aleatoria", 8, 6, 1).palavra]:
             mt = TuringMachine(w)
             while mt.state != "p_busca_teste":
                 mt.step()
@@ -302,9 +304,9 @@ class TestSimulador(unittest.TestCase):
         self.assertEqual(mt.head, 1000)
 
     def test_limite_interrompe_e_execucao_pode_continuar(self):
-        direto = TuringMachine("(+1|+1)(-1|-1)")
+        direto = TuringMachine("(a|a)(-a|-a)")
         _, passos_direto, fita_direta = direto.execute()
-        mt = TuringMachine("(+1|+1)(-1|-1)")
+        mt = TuringMachine("(a|a)(-a|-a)")
         aceita, passos, _ = mt.execute(step_limit=100)
         self.assertEqual((aceita, passos, mt.status), (False, 100, INTERROMPIDA))
         aceita, passos, fita = mt.execute()
@@ -316,22 +318,71 @@ class TestSimulador(unittest.TestCase):
         self.assertEqual(len(resultados), 1)
 
     def test_historico(self):
-        mt = TuringMachine("(+1|+1)", registrar_historico=True, limite_historico=5)
+        mt = TuringMachine("(a|a)", registrar_historico=True, limite_historico=5)
         aceita, passos, _ = mt.execute()
         self.assertTrue(aceita)
         self.assertEqual(len(mt.historico), 5)
         self.assertTrue(mt.historico_truncado)
         self.assertEqual(mt.historico[0], (1, "q0", 0, "(", "(", "R", "v1"))
-        self.assertEqual(passos, TuringMachine("(+1|+1)").execute()[1])
+        self.assertEqual(passos, TuringMachine("(a|a)").execute()[1])
 
     def test_fita_final_sem_brancos_nas_pontas(self):
-        _, _, fita = TuringMachine("(+1|+1)").execute()
+        _, _, fita = TuringMachine("(a|a)").execute()
         self.assertNotEqual(fita[0], definicao.BRANCO)
         self.assertNotEqual(fita[-1], definicao.BRANCO)
 
+    def test_todas_as_letras_funcionam(self):
+        """Cada uma das 26 letras, positiva e negada, é tratada igualmente pela máquina."""
+        for x in definicao.LETRAS:
+            with self.subTest(letra=x):
+                self.assertTrue(executar_palavra(f"({x}|-{x})").aceita)
+                self.assertTrue(executar_palavra(f"({x}|{x})").aceita)
+                self.assertFalse(executar_palavra(f"({x}|{x})(-{x}|-{x})").aceita)
+                self.assertFalse(executar_palavra(f"(-{x}|-{x})({x}|{x})").aceita)
+
+    def test_fita_final_da_aceitacao_esta_limpa(self):
+        """Ao aceitar, nenhuma marca de disparo ou condenação resta: só delimitadores 'n' e o marcador #Q."""
+        rng = random.Random(21)
+        vistas = 0
+        for s in range(120):
+            w = gerar_instancia(rng.choice(FAMILIAS), rng.randint(1, 8), rng.randint(2, 10), s).palavra
+            r = executar_palavra(w)
+            if not r.aceita:
+                continue
+            vistas += 1
+            for x in r.fita_final:
+                if definicao.eh_delimitador(x):
+                    self.assertEqual(definicao.partes_delim(x)[1:], ("n", ""), (w, x))
+            self.assertEqual(r.fita_final[0], definicao.MARCADOR_FASE3)
+        self.assertGreater(vistas, 20)
+
+    def test_limite_de_passos_dos_experimentos_e_cota_valida(self):
+        """O limite dos experimentos é o dobro de uma cota superior: nenhuma execução passa de metade dele."""
+        try:
+            from experimentos import limite_teorico
+        except ImportError:
+            self.skipTest("experimentos.py ainda não foi gravado (no notebook, ele vem na seção 5)")
+        rng = random.Random(33)
+        for s in range(200):
+            inst = gerar_instancia(rng.choice(FAMILIAS), rng.randint(1, 12), rng.randint(2, 16), s)
+            r = executar_palavra(inst.palavra, 10**9)
+            self.assertLessEqual(r.passos, limite_teorico(inst.tamanho, inst.m) // 2, inst.palavra)
+
+    def test_pior_caso_cubico_anel_repetido(self):
+        """Num anel de implicações com cláusulas repetidas, T(N) fica perto de 0,18·N³ (o limite O(N³) é atingido)."""
+        base = ["(-a|b)", "(-b|c)", "(-c|d)", "(-d|a)"]
+        razoes = []
+        for m in (20, 40):
+            w = "".join(base[i % 4] for i in range(m))
+            r = executar_palavra(w, 10**9)
+            self.assertTrue(r.aceita)
+            razoes.append(r.passos / len(w) ** 3)
+        for razao in razoes:
+            self.assertTrue(0.15 < razao < 0.22, razoes)
+
     def test_branco_na_entrada_e_recusado(self):
         with self.assertRaises(ValueError):
-            TuringMachine("(+1|+1)_")
+            TuringMachine("(a|a)_")
 # %% Testes da codificação e do gerador
 
 
@@ -342,9 +393,9 @@ class TestCodificacao(unittest.TestCase):
     def test_codificar_e_decodificar(self):
         phi = formula_de_inteiros([[1, -2], [2, 3]])
         w = codificar(phi)
-        self.assertEqual(w, "(+1|-10)(+10|+11)")
+        self.assertEqual(w, "(a|-b)(b|c)")
         self.assertEqual(decodificar(w), phi)
-        self.assertEqual(formula_para_texto(phi), "(x1 ∨ ¬x2) ∧ (x2 ∨ x3)")
+        self.assertEqual(formula_para_texto(phi), "(a ∨ ¬b) ∧ (b ∨ c)")
 
     def test_erros_de_construcao(self):
         with self.assertRaises(ValueError):
@@ -354,22 +405,34 @@ class TestCodificacao(unittest.TestCase):
         with self.assertRaises(ValueError):
             formula_de_inteiros([[0, 1]])
         with self.assertRaises(ValueError):
-            decodificar("(+1)")
+            formula_de_inteiros([[27, 1]])            # só há 26 letras
+        with self.assertRaises(ValueError):
+            decodificar("(a)")
 
     def test_validador_concorda_com_expressao_regular(self):
         rng = random.Random(9)
         for _ in range(3000):
-            w = "".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 16)))
+            w = "".join(rng.choice("()|-abc") for _ in range(rng.randint(0, 16)))
             self.assertEqual(validar_entrada(w)[0], eh_bem_formada(w), w)
 
 
 class TestGerador(unittest.TestCase):
-    def test_reprodutivel_e_tamanho_exato(self):
+    def test_reprodutivel(self):
         for fam in FAMILIAS:
-            a = gerar_lote(fam, 7, 9, 5, semente_base=100)
-            b = gerar_lote(fam, 7, 9, 5, semente_base=100)
-            self.assertEqual([x.palavra for x in a], [x.palavra for x in b])
-            self.assertEqual({x.tamanho for x in a}, {9 * (2 * 3 + 5)})
+            for negativos in (None, 9):
+                a = gerar_lote(fam, 7, 9, 5, semente_base=100, negativos=negativos)
+                b = gerar_lote(fam, 7, 9, 5, semente_base=100, negativos=negativos)
+                self.assertEqual([x.palavra for x in a], [x.palavra for x in b])
+
+    def test_tamanho_exato_com_negativos(self):
+        """Com `negativos = t`, toda instância de (n, m) tem |w| = 5m + t, como pede o enunciado."""
+        for fam in FAMILIAS:
+            for n, m in ((2, 2), (7, 9), (26, 31), (26, 60)):
+                lote = gerar_lote(fam, n, m, 6, semente_base=7, negativos=m)
+                with self.subTest(familia=fam, n=n, m=m):
+                    self.assertEqual({x.tamanho for x in lote}, {6 * m})
+                    self.assertEqual({x.palavra.count("-") for x in lote}, {m})
+                    self.assertTrue(all(eh_bem_formada(x.palavra) for x in lote))
 
     def test_rotulos_de_construcao(self):
         for fam in FAMILIAS:
@@ -385,6 +448,10 @@ class TestGerador(unittest.TestCase):
             gerar_instancia("insatisfativel", 3, 1, 0)
         with self.assertRaises(ValueError):
             gerar_instancia("inexistente", 3, 3, 0)
+        with self.assertRaises(ValueError):
+            gerar_instancia("aleatoria", 27, 3, 0)       # só há 26 letras
+        with self.assertRaises(ValueError):
+            gerar_instancia("aleatoria", 3, 3, 0, negativos=7)   # no máximo 2m = 6
 # %% Testes contra os algoritmos de referência
 
 
@@ -409,6 +476,22 @@ class TestReferencia(unittest.TestCase):
         resumo = comparar_com_mt(palavras)
         self.assertEqual(resumo["concordam"], resumo["total"], [x for x in resumo["linhas"] if not x["concorda"]])
 
+    def test_mt_concorda_com_a_forca_bruta_em_todas_as_formulas_pequenas(self):
+        """Exaustivo: toda sequência de até 3 cláusulas sobre 2 variáveis e de até 2 cláusulas sobre 3 variáveis."""
+        import itertools
+        total = 0
+        for n, m_max in ((2, 3), (3, 2)):
+            literais = [(v, s) for v in "abc"[:n] for s in (True, False)]
+            clausulas = [(x, y) for x in literais for y in literais]
+            for m in range(1, m_max + 1):
+                for formula in itertools.product(clausulas, repeat=m):
+                    palavra = codificar(list(formula))
+                    esperado = satisfativel_forca_bruta(list(formula))
+                    r = executar_palavra(palavra, 10**7)
+                    self.assertEqual((r.status != INTERROMPIDA, r.aceita), (True, esperado), palavra)
+                    total += 1
+        self.assertEqual(total, 16 + 256 + 4096 + 36 + 1296)
+
     def test_mt_concorda_com_scc_em_instancias_maiores(self):
         rng = random.Random(12)
         palavras = [gerar_instancia(rng.choice(FAMILIAS), rng.randint(8, 16), rng.randint(8, 20), s).palavra
@@ -419,7 +502,7 @@ class TestReferencia(unittest.TestCase):
     def test_mt_rejeita_palavras_aleatorias_malformadas(self):
         rng = random.Random(13)
         for _ in range(1500):
-            w = "".join(rng.choice("()|+-01") for _ in range(rng.randint(0, 14)))
+            w = "".join(rng.choice("()|-abc") for _ in range(rng.randint(0, 14)))
             self.assertEqual(executar_palavra(w).aceita, decidir_referencia(w) is True, w)
 
 

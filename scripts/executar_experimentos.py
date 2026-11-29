@@ -2,7 +2,7 @@
 Executa o experimento de complexidade e salva os dados brutos.
 
 Uso (na raiz do projeto):
-    python scripts/executar_experimentos.py                 # experimento completo (cerca de 1h45 num PC comum)
+    python scripts/executar_experimentos.py                 # experimento completo (cerca de 15 minutos num PC comum)
     python scripts/executar_experimentos.py --m-max 12 --execucoes 2 --pasta resultados_teste   # versão reduzida
 
 Saídas: <pasta>/dados_experimentais.csv (uma linha por execução) e <pasta>/ambiente.json.
@@ -23,7 +23,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--pasta", default=os.path.join(RAIZ, "resultados"))
     p.add_argument("--series", nargs="*", default=[s.nome for s in SERIES_PADRAO])
-    p.add_argument("--m-max", type=int, default=None, help="maior número de cláusulas (padrão: 31 → 30 tamanhos)")
+    p.add_argument("--m-max", type=int, default=None, help="maior número de cláusulas (padrão: 31, ou seja, 30 tamanhos)")
     p.add_argument("--instancias", type=int, default=None, help="instâncias por tamanho (padrão: 20)")
     p.add_argument("--execucoes", type=int, default=None, help="execuções por instância (padrão: 10)")
     a = p.parse_args()

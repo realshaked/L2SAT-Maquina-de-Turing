@@ -1,13 +1,16 @@
 """
 gerador_instancias.py — Geração reprodutível de instâncias de 2-SAT.
 
-Todas as instâncias usam nomes de variáveis de largura fixa k = largura_nomes(n)
-(zeros à esquerda), de modo que o tamanho da palavra é determinado por (n, m):
+As variáveis são as letras a–z (no máximo n = 26). Cada literal negado custa um símbolo
+'-' a mais, então o tamanho da palavra é
 
-    |w| = m (2k + 5).
+    |w| = 5m + t,    t = número de literais negados.
 
-Assim, todas as instâncias de um mesmo par (n, m) têm exatamente o mesmo tamanho
-de palavra, como pede o enunciado ("tamanhos de palavra").
+Para que todas as instâncias de um mesmo par (n, m) tenham exatamente o mesmo tamanho de
+palavra (o enunciado pede "tamanhos de palavra"), o gerador aceita o parâmetro `negativos`:
+ele repete a geração, com a mesma sequência pseudoaleatória, até a fórmula ter exatamente
+t = `negativos` literais negados. Como a fórmula já sai com cerca de metade de literais
+negados, bastam poucas tentativas.
 
 Famílias:
   * "aleatoria"      — cláusulas uniformes; a satisfatibilidade não é conhecida de
@@ -19,20 +22,22 @@ Famílias:
   * "cadeia_insat"   — núcleo contraditório cobrindo todas as variáveis disponíveis.
 
 Reprodutibilidade: cada instância é gerada por um random.Random(semente) próprio;
-a mesma (família, n, m, semente) produz sempre a mesma palavra.
+a mesma (família, n, m, semente, negativos) produz sempre a mesma palavra.
 """
 
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
-from codificacao import Formula, codificar, largura_nomes, nome_binario, tamanho_palavra
+from codificacao import LETRAS, Formula, codificar, letra, tamanho_palavra
 
 # Literal no nível de índices: (índice da variável 0 … n−1, positivo?)
 _Lit = Tuple[int, bool]
 _Cl = Tuple[_Lit, _Lit]
 
 FAMILIAS = ("aleatoria", "satisfativel", "insatisfativel", "cadeia_sat", "cadeia_insat")
+MAX_VARIAVEIS = len(LETRAS)
+MAX_TENTATIVAS = 100_000
 
 
 @dataclass(frozen=True)
@@ -41,9 +46,9 @@ class Instancia:
     palavra: str
     formula: Tuple[Tuple[Tuple[str, bool], Tuple[str, bool]], ...]
     familia: str
-    n: int                                  # número de variáveis disponíveis
+    n: int                                  # número de variáveis disponíveis (letras a, b, …)
     m: int                                  # número de cláusulas
-    k: int                                  # largura dos nomes, em bits
+    negativos: int                          # literais negados, isto é, símbolos '-' na palavra
     semente: int
     satisfativel_por_construcao: Optional[bool]   # None quando não é conhecido de antemão
 
@@ -165,24 +170,40 @@ _GERADORES = {
 }
 
 
-def gerar_instancia(familia: str, n: int, m: int, semente: int) -> Instancia:
+def _contar_negativos(clausulas: List[_Cl]) -> int:
+    return sum(1 for c in clausulas for _, positivo in c if not positivo)
+
+
+def gerar_instancia(familia: str, n: int, m: int, semente: int, negativos: Optional[int] = None) -> Instancia:
     """
-    Gera uma instância da família com n variáveis disponíveis e m cláusulas.
-    O mesmo (familia, n, m, semente) gera sempre a mesma instância.
+    Gera uma instância da família com n variáveis disponíveis (n ≤ 26) e m cláusulas.
+    O mesmo (familia, n, m, semente, negativos) gera sempre a mesma instância.
+    Com `negativos`, a fórmula tem exatamente essa quantidade de literais negados, e então
+    |w| = 5m + negativos (0 ≤ negativos ≤ 2m).
     """
     if familia not in _GERADORES:
         raise ValueError(f"Família desconhecida: {familia!r}. Opções: {', '.join(FAMILIAS)}")
     if n < 1 or m < 1:
         raise ValueError("São necessários n ≥ 1 e m ≥ 1.")
+    if n > MAX_VARIAVEIS:
+        raise ValueError(f"Há apenas {MAX_VARIAVEIS} letras (a–z): n deve ser no máximo {MAX_VARIAVEIS}.")
+    if negativos is not None and not 0 <= negativos <= 2 * m:
+        raise ValueError(f"negativos deve estar entre 0 e 2m = {2 * m}.")
     rng = random.Random(semente)
-    clausulas, sat = _GERADORES[familia](rng, n, m)
-    k = largura_nomes(n)
-    formula: Formula = [((nome_binario(i, k), si), (nome_binario(j, k), sj)) for (i, si), (j, sj) in clausulas]
+    for _ in range(MAX_TENTATIVAS):
+        clausulas, sat = _GERADORES[familia](rng, n, m)
+        if negativos is None or _contar_negativos(clausulas) == negativos:
+            break
+    else:
+        raise ValueError(f"Não foi possível gerar {familia} com n = {n}, m = {m} e {negativos} literais negados.")
+    formula: Formula = [((letra(i), si), (letra(j), sj)) for (i, si), (j, sj) in clausulas]
     palavra = codificar(formula)
-    assert len(palavra) == tamanho_palavra(m, k)
-    return Instancia(palavra, tuple(formula), familia, n, m, k, semente, sat)
+    t = _contar_negativos(clausulas)
+    assert len(palavra) == tamanho_palavra(m, t)
+    return Instancia(palavra, tuple(formula), familia, n, m, t, semente, sat)
 
 
-def gerar_lote(familia: str, n: int, m: int, quantidade: int, semente_base: int = 0) -> List[Instancia]:
+def gerar_lote(familia: str, n: int, m: int, quantidade: int, semente_base: int = 0,
+               negativos: Optional[int] = None) -> List[Instancia]:
     """`quantidade` instâncias independentes, com sementes semente_base, semente_base+1, …"""
-    return [gerar_instancia(familia, n, m, semente_base + i) for i in range(quantidade)]
+    return [gerar_instancia(familia, n, m, semente_base + i, negativos) for i in range(quantidade)]
